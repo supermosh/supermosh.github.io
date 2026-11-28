@@ -8,7 +8,7 @@ import {
   Input,
   Mp4OutputFormat,
   Output,
-  QUALITY_HIGH,
+  QUALITY_VERY_HIGH,
   VideoSampleSink,
 } from "mediabunny";
 
@@ -31,7 +31,7 @@ inputElt.addEventListener("change", async () => {
   for (const file of inputElt.files!) {
     const source = new CanvasSource(canvas, {
       codec: "av1",
-      bitrate: QUALITY_HIGH,
+      bitrate: QUALITY_VERY_HIGH,
     });
 
     const input = new Input({
