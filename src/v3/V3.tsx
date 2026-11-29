@@ -24,7 +24,6 @@ import { x } from "../scratch/lib";
 TODO
 Sounds
 Safe re-conversion of videos
-Default to copy
 */
 
 type Media = {
@@ -839,7 +838,7 @@ export const V3 = () => {
                     {
                       id: Math.random(),
                       name: medias[0].name,
-                      effect: "stretch",
+                      effect: "copy",
                       from: 0,
                       to: medias[0].pkts.length,
                       rate: 0.5,
