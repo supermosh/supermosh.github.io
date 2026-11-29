@@ -22,9 +22,7 @@ import { x } from "../scratch/lib";
 
 /*
 TODO
-Render at specific rate
 Sounds
-Option to not delete keyframes
 Safe re-conversion of videos
 Default to copy
 */
@@ -321,12 +319,13 @@ export const V3 = () => {
         .filter(
           ({ pkt, clip }, i) => i == 0 || pkt.type == "delta" || clip.keepKeys,
         )
-        .map(({ pkt }, i) => {
+        .map(({ pkt, clip }, i) => {
+          const rate = clip.effect === "stretch" ? clip.rate : 1;
           return new EncodedPacket(
             pkt.data,
             pkt.type,
-            i * pkt.duration, // TODO add rate here
-            pkt.duration, // TODO add rate here
+            i * pkt.duration * rate,
+            pkt.duration * rate,
           );
         });
 
