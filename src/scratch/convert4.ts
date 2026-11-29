@@ -12,9 +12,9 @@ import {
   VideoSampleSink,
 } from "mediabunny";
 
-const width = 1920;
-const height = 1080;
-const frameRate = 59.94;
+const width = 1080;
+const height = 1920;
+const frameRate = 30;
 // const canvas = new OffscreenCanvas(1920, 1080);
 const canvas = document.createElement("canvas");
 canvas.width = width;

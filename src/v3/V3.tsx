@@ -23,9 +23,10 @@ import { x } from "../scratch/lib";
 /*
 TODO
 Render at specific rate
-Test and fix UI on all platforms
-Timeline preview
 Sounds
+Option to not delete keyframes
+Safe re-conversion of videos
+Default to copy
 */
 
 type Media = {
@@ -52,6 +53,7 @@ type Clip = {
   warning: string;
   previewFrame: number;
   repeat: number;
+  keepKeys: boolean;
 };
 
 const moshers = {
@@ -311,11 +313,15 @@ export const V3 = () => {
               indices.unshift(kfi);
             }
           }
-          return { name: clip.name, indices };
+          return { clip, indices };
         })
-        .flatMap(({ name, indices }) => indices.map((i) => pktsByName[name][i]))
-        .filter((pkt, i) => i == 0 || pkt.type == "delta")
-        .map((pkt, i) => {
+        .flatMap(({ clip, indices }) =>
+          indices.map((i) => ({ pkt: pktsByName[clip.name][i], clip })),
+        )
+        .filter(
+          ({ pkt, clip }, i) => i == 0 || pkt.type == "delta" || clip.keepKeys,
+        )
+        .map(({ pkt }, i) => {
           return new EncodedPacket(
             pkt.data,
             pkt.type,
@@ -769,6 +775,17 @@ export const V3 = () => {
                         />
                         <span>times</span>
                       </div>
+                      <label className="inline-space">
+                        <input
+                          type="checkbox"
+                          checked={clip.keepKeys}
+                          onChange={(evt) => {
+                            clip.keepKeys = evt.target.checked;
+                            updateTimeline();
+                          }}
+                        />
+                        <span>Keep key frames</span>
+                      </label>
                       <div className="text-warning">{clip.warning}</div>
                     </div>
                     <div style={{ display: "flex", flexDirection: "column" }}>
@@ -831,6 +848,7 @@ export const V3 = () => {
                       warning: "",
                       previewFrame: 0,
                       repeat: 1,
+                      keepKeys: false,
                     },
                   ]);
                 }}
