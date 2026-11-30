@@ -24,11 +24,12 @@ import {
 import { useRef, useState, VideoHTMLAttributes } from "react";
 
 import { x } from "../scratch/lib";
+import { NumberInput } from "./NumberInput";
 
 /*
 TODO
 Sounds
-Safer number inputs
+Handle file drop all over
 */
 
 type Media = {
@@ -454,17 +455,9 @@ export const V3 = () => {
         <div className="section-body">
           <div className="inline-space">
             <span>Dimensions:</span>
-            <input
-              type="number"
-              value={width}
-              onChange={(evt) => setWidth(evt.target.valueAsNumber)}
-            />
+            <NumberInput value={width} onChange={setWidth} min={1} />
             x
-            <input
-              type="number"
-              value={height}
-              onChange={(evt) => setHeight(evt.target.valueAsNumber)}
-            />
+            <NumberInput value={height} onChange={setHeight} min={1} />
             <button
               disabled={width === 640 && height === 480}
               onClick={() => {
@@ -727,45 +720,44 @@ export const V3 = () => {
                         {clip.effect === "copy" && (
                           <>
                             <span>From frame</span>
-                            <input
-                              type="number"
+                            <NumberInput
                               value={clip.from}
-                              onChange={(evt) => {
-                                clip.from = evt.target.valueAsNumber;
+                              onChange={(from) => {
+                                clip.from = from;
                                 clip.previewFrame = clip.from;
                                 updateTimeline();
                               }}
+                              max={media.pkts.length - 1}
                             />
                             <span>to frame</span>
-                            <input
-                              type="number"
+                            <NumberInput
                               value={clip.to}
-                              onChange={(evt) => {
-                                clip.to = evt.target.valueAsNumber;
+                              onChange={(to) => {
+                                clip.to = to;
                                 clip.previewFrame = clip.to;
                                 updateTimeline();
                               }}
+                              max={media.pkts.length - 1}
                             />
                           </>
                         )}
                         {clip.effect === "glide" && (
                           <>
                             <span>Frame</span>
-                            <input
-                              type="number"
+                            <NumberInput
                               value={clip.from}
-                              onChange={(evt) => {
-                                clip.from = evt.target.valueAsNumber;
+                              onChange={(from) => {
+                                clip.from = from;
                                 clip.previewFrame = clip.from;
                                 updateTimeline();
                               }}
+                              max={media.pkts.length - 1}
                             />
                             <span>repeats</span>
-                            <input
-                              type="number"
+                            <NumberInput
                               value={clip.duration}
-                              onChange={(evt) => {
-                                clip.duration = evt.target.valueAsNumber;
+                              onChange={(duration) => {
+                                clip.duration = duration;
                                 updateTimeline();
                               }}
                             />
@@ -775,50 +767,47 @@ export const V3 = () => {
                         {clip.effect === "stretch" && (
                           <>
                             <span>From frame</span>
-                            <input
-                              type="number"
+                            <NumberInput
                               value={clip.from}
-                              onChange={(evt) => {
-                                clip.from = evt.target.valueAsNumber;
+                              onChange={(from) => {
+                                clip.from = from;
                                 clip.previewFrame = clip.from;
                                 updateTimeline();
                               }}
+                              max={media.pkts.length - 1}
                             />
                             <span>to frame</span>
-                            <input
-                              type="number"
+                            <NumberInput
                               value={clip.to}
-                              onChange={(evt) => {
-                                clip.to = evt.target.valueAsNumber;
+                              onChange={(to) => {
+                                clip.to = to;
                                 clip.previewFrame = clip.to;
                                 updateTimeline();
                               }}
+                              max={media.pkts.length - 1}
                             />
                             <span>sped up by</span>
-                            <input
-                              type="number"
+                            <NumberInput
                               value={clip.rate}
-                              onChange={(evt) => {
-                                clip.rate = evt.target.valueAsNumber;
+                              onChange={(rate) => {
+                                clip.rate = rate;
                                 updateTimeline();
                               }}
-                              step={0.1}
-                              min={1 / 1000}
+                              step={0.01}
+                              min={0.01}
                             />
                           </>
                         )}
                       </div>
                       <div className="inline-space">
                         <span>Repeat clip</span>
-                        <input
-                          type="number"
+                        <NumberInput
                           value={clip.repeat}
-                          onChange={(evt) => {
-                            clip.repeat = evt.target.valueAsNumber;
+                          onChange={(repeat) => {
+                            clip.repeat = repeat;
                             updateTimeline();
                           }}
                           min={1}
-                          step={1}
                         />
                         <span>times</span>
                       </div>
