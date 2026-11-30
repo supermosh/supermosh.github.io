@@ -27,12 +27,16 @@ export const Home = () => (
         <Link to="/v3" className="link-button">
           <Icon name="movie" /> Start glitching
         </Link>
-        <a href="https://youtu.be/M1OCjF-aJyo" className="link-button">
+        <a href="https://youtu.be/XRUw0BtkUXc" className="link-button">
           <Icon name="info" /> Watch the tutorial
         </a>
       </p>
       <p>
-        Made with &lt;3 by <a href="https://ninofiliu.com">Nino Filiu</a>.
+        <a href="https://youtu.be/M1OCjF-aJyo">V2 tutorial</a> |{" "}
+        <a href="https://www.instagram.com/p/DK4q_mNMQWb/">Release post</a>
+      </p>
+      <p>
+        Made with &lt;3 by <a href="https://ninofiliu.com">Nino Filiu</a>
       </p>
     </header>
     <div className="faq">
