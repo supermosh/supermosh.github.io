@@ -21,7 +21,7 @@ import {
   VideoCodec,
   VideoSampleSink,
 } from "mediabunny";
-import { useRef, useState, VideoHTMLAttributes } from "react";
+import { useEffect, useRef, useState, VideoHTMLAttributes } from "react";
 
 import { x } from "../scratch/lib";
 import { NumberInput } from "./NumberInput";
@@ -116,6 +116,45 @@ const TimedVideo = ({
 };
 
 export const V3 = () => {
+  const [isDragging, setIsDragging] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    const hasFiles = (evt: DragEvent) =>
+      !!evt.dataTransfer?.types.includes("Files");
+
+    const onDragOver = (evt: DragEvent) => {
+      if (hasFiles(evt)) evt.preventDefault();
+    };
+    const onDragEnter = (evt: DragEvent) => {
+      if (hasFiles(evt)) setIsDragging(true);
+    };
+    const onDragLeave = (evt: DragEvent) => {
+      // Only hide once the drag truly leaves the window, not just between child elements (which would otherwise cause flickering).
+      if (evt.relatedTarget === null) setIsDragging(false);
+    };
+    const onDrop = (evt: DragEvent) => {
+      evt.preventDefault();
+      setIsDragging(false);
+      const input = fileInputRef.current;
+      const [file] = evt.dataTransfer?.files ?? [];
+      if (!input || input.disabled || !file) return;
+      input.files = evt.dataTransfer!.files;
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+    };
+
+    window.addEventListener("dragover", onDragOver);
+    window.addEventListener("dragenter", onDragEnter);
+    window.addEventListener("dragleave", onDragLeave);
+    window.addEventListener("drop", onDrop);
+    return () => {
+      window.removeEventListener("dragover", onDragOver);
+      window.removeEventListener("dragenter", onDragEnter);
+      window.removeEventListener("dragleave", onDragLeave);
+      window.removeEventListener("drop", onDrop);
+    };
+  }, []);
+
   const [width, setWidth] = useState(1920);
   const [height, setHeight] = useState(1080);
 
@@ -512,6 +551,7 @@ export const V3 = () => {
           <div className="inline-space">
             <span>Add video:</span>
             <input
+              ref={fileInputRef}
               type="file"
               accept="video/*"
               onChange={onUpload}
@@ -928,7 +968,9 @@ export const V3 = () => {
                   }
                 >
                   {VIDEO_CODECS.map((codec) => (
-                    <option value={codec}>{codec}</option>
+                    <option key={codec} value={codec}>
+                      {codec}
+                    </option>
                   ))}
                 </select>
               </>
@@ -973,6 +1015,9 @@ export const V3 = () => {
           {renderError && <div className="text-error">{renderError}</div>}
         </div>
       </section>
+      {isDragging && (
+        <div className="v3-drop-overlay">Drop video to add it</div>
+      )}
     </div>
   );
 };
