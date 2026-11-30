@@ -6,6 +6,7 @@ import {
   BlobSource,
   BufferSource,
   BufferTarget,
+  CanvasSource,
   Conversion,
   ConversionCanceledError,
   EncodedPacket,
@@ -14,6 +15,10 @@ import {
   Input,
   Mp4OutputFormat,
   Output,
+  QUALITY_VERY_HIGH,
+  UrlSource,
+  VIDEO_CODECS,
+  VideoCodec,
   VideoSampleSink,
 } from "mediabunny";
 import { useRef, useState, VideoHTMLAttributes } from "react";
@@ -23,7 +28,7 @@ import { x } from "../scratch/lib";
 /*
 TODO
 Sounds
-Safe re-conversion of videos
+Safer number inputs
 */
 
 type Media = {
@@ -123,6 +128,8 @@ export const V3 = () => {
   const [renderProgress, setRenderProgress] = useState(0);
   const pendingConversionCancels = useRef<Set<string>>(new Set());
   const [renderError, setRenderError] = useState("");
+  const [nbSamples, setNbSamples] = useState(0);
+  const [reEncodeCodec, setReEncodeCodec] = useState<VideoCodec>("avc");
 
   const keyframesAt = (pkts: EncodedPacket[]) =>
     pkts
@@ -216,7 +223,7 @@ export const V3 = () => {
       media.height = height;
       setMedias(medias.map((m) => (m.name === media.name ? { ...media } : m)));
     } catch (e) {
-      console.log(e);
+      console.error(e);
       media.isConverting = false;
       media.conversionError = `${e} | Conversion failed, try using another video or another browser`;
       media.conversionProgress = 0;
@@ -327,6 +334,7 @@ export const V3 = () => {
             pkt.duration * rate,
           );
         });
+      setNbSamples(repkts.length);
 
       console.log("displaying...");
       console.log(decoderConfig.codec); // wrong codec?...
@@ -345,7 +353,6 @@ export const V3 = () => {
         if (i % 100 == 0) {
           await new Promise((r) => requestAnimationFrame(r));
         }
-        console.log("yo");
         i++;
       }
       await output.finalize();
@@ -390,6 +397,48 @@ export const V3 = () => {
       }
     });
     setTimeline(timeline.map((clip) => ({ ...clip })));
+  };
+
+  const reEncode = async () => {
+    setIsRendering(true);
+    setRenderProgress(0);
+    setVideoSrc("");
+    setRenderError("");
+    try {
+      const canvas = new OffscreenCanvas(width, height);
+      const ctx = x(canvas.getContext("2d"));
+      const source = new CanvasSource(canvas, {
+        codec: reEncodeCodec,
+        bitrate: QUALITY_VERY_HIGH,
+      });
+      const input = new Input({
+        formats: ALL_FORMATS,
+        source: new UrlSource(videoSrc),
+      });
+      const sink = new VideoSampleSink(x(await input.getPrimaryVideoTrack()));
+      const output = new Output({
+        format: new Mp4OutputFormat(),
+        target: new BufferTarget(),
+      });
+      output.addVideoTrack(source);
+      await output.start();
+      let i = 0;
+      for await (const sample of sink.samples()) {
+        sample.draw(ctx, 0, 0, width, height);
+        await source.add(sample.timestamp);
+        sample.close();
+        i++;
+        setRenderProgress(i / nbSamples);
+      }
+      await output.finalize();
+      setVideoSrc(URL.createObjectURL(new Blob([x(output.target.buffer)])));
+    } catch (e) {
+      console.error(e);
+      setRenderError(`${e}`);
+      setVideoSrc("");
+    }
+    setIsRendering(false);
+    setRenderProgress(0);
   };
 
   const isMediaValid = (media: Media) =>
@@ -864,6 +913,7 @@ export const V3 = () => {
         <div className="section-body">
           <div className="inline-space">
             <button
+              title="Render the timeline into a single downloadable mp4 video"
               onClick={render}
               disabled={
                 isRendering ||
@@ -873,6 +923,27 @@ export const V3 = () => {
             >
               Render
             </button>
+            {videoSrc && (
+              <>
+                <button
+                  title="Re-renders the video in order to avoid compatibility issues and rendering bugs"
+                  onClick={reEncode}
+                >
+                  Re-encode
+                </button>
+                <select
+                  title="Codec of the video to re-encode"
+                  value={reEncodeCodec}
+                  onChange={(evt) =>
+                    setReEncodeCodec(evt.target.value as VideoCodec)
+                  }
+                >
+                  {VIDEO_CODECS.map((codec) => (
+                    <option value={codec}>{codec}</option>
+                  ))}
+                </select>
+              </>
+            )}
             {timeline.length === 0 && (
               <span className="text-info">No clips in timeline</span>
             )}
