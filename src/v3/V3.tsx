@@ -326,6 +326,7 @@ export const V3 = () => {
       for (const media of medias) {
         pktsByName[media.name] = media.pkts;
       }
+      let nextTimestamp = 0;
       const repkts = timeline
         .flatMap((clip) =>
           Array(clip.repeat)
@@ -362,14 +363,12 @@ export const V3 = () => {
         .filter(
           ({ pkt, clip }, i) => i == 0 || pkt.type == "delta" || clip.keepKeys,
         )
-        .map(({ pkt, clip }, i) => {
+        .map(({ pkt, clip }) => {
           const rate = clip.effect === "stretch" ? clip.rate : 1;
-          return new EncodedPacket(
-            pkt.data,
-            pkt.type,
-            i * pkt.duration * rate,
-            pkt.duration * rate,
-          );
+          const duration = pkt.duration * rate;
+          const timestamp = nextTimestamp;
+          nextTimestamp += duration;
+          return new EncodedPacket(pkt.data, pkt.type, timestamp, duration);
         });
       setNbSamples(repkts.length);
 
