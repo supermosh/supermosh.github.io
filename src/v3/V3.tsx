@@ -8,6 +8,7 @@ import {
   CanvasSource,
   Conversion,
   ConversionCanceledError,
+  EncodedAudioPacketSource,
   EncodedPacket,
   EncodedPacketSink,
   EncodedVideoPacketSource,
@@ -25,17 +26,13 @@ import { useEffect, useRef, useState, VideoHTMLAttributes } from "react";
 import { x } from "../scratch/lib";
 import { NumberInput } from "./NumberInput";
 
-/*
-TODO
-Sounds
-*/
-
 type Media = {
   name: string;
   file: File;
   url: string;
   poster: string;
   pkts: EncodedPacket[];
+  audioPkts: EncodedPacket[];
   isConverting: boolean;
   conversionProgress: number;
   conversionError: string;
@@ -157,9 +154,10 @@ export const V3 = () => {
   const [height, setHeight] = useState(1080);
 
   const [medias, setMedias] = useState<Media[]>([]);
-  const [decoderConfig, setDecoderConfig] = useState<VideoDecoderConfig | null>(
-    null,
-  );
+  const [videoDecoderConfig, setVideoDecoderConfig] =
+    useState<VideoDecoderConfig | null>(null);
+  const [audioDecoderConfig, setAudioDecoderConfig] =
+    useState<AudioDecoderConfig | null>(null);
   const [timeline, setTimeline] = useState<Clip[]>([]);
   const [videoSrc, setVideoSrc] = useState("");
   const [isRendering, setIsRendering] = useState(false);
@@ -242,9 +240,10 @@ export const V3 = () => {
         formats: ALL_FORMATS,
         source: new BufferSource(x(convOutput.target.buffer)),
       });
-      const track = x(await moshInput.getPrimaryVideoTrack());
-      setDecoderConfig(x(await track.getDecoderConfig()));
-      const sink = new EncodedPacketSink(track);
+
+      const videoTrack = x(await moshInput.getPrimaryVideoTrack());
+      setVideoDecoderConfig(x(await videoTrack.getDecoderConfig()));
+      const sink = new EncodedPacketSink(videoTrack);
       const pkts: EncodedPacket[] = [];
       for await (const pkt of sink.packets()) {
         pkts.push(pkt);
@@ -254,9 +253,22 @@ export const V3 = () => {
         }
       }
 
+      const audioTrack = x(await moshInput.getPrimaryAudioTrack());
+      setAudioDecoderConfig(x(await audioTrack.getDecoderConfig()));
+      const audioSink = new EncodedPacketSink(audioTrack);
+      const audioPkts = [] as EncodedPacket[];
+      for await (const pkt of audioSink.packets()) {
+        audioPkts.push(pkt);
+        if (pendingConversionCancels.current.has(media.name)) {
+          cancel();
+          return;
+        }
+      }
+
       media.conversionProgress = 1;
       media.isConverting = false;
       media.pkts = pkts;
+      media.audioPkts = audioPkts;
       media.width = width;
       media.height = height;
       setMedias(medias.map((m) => (m.name === media.name ? { ...media } : m)));
@@ -293,6 +305,7 @@ export const V3 = () => {
       poster:
         "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIW2P4z/D/PwAG/gL+kr3ExQAAABBkZUJHRDI1N0RGRDMwMTRDOTQyNjg5W1gAAAAASUVORK5CYII=",
       pkts: [],
+      audioPkts: [],
       isConverting: true,
       conversionProgress: 0,
       conversionError: "",
@@ -314,16 +327,20 @@ export const V3 = () => {
   };
 
   const render = async () => {
-    if (!decoderConfig) return;
     setIsRendering(true);
     setRenderProgress(0);
     setVideoSrc("");
     setRenderError("");
 
     try {
+      if (!videoDecoderConfig) throw new Error("no video decoder config");
+      if (!audioDecoderConfig) throw new Error("no audio decoder config");
+
       const pktsByName = {} as Record<string, EncodedPacket[]>;
+      const audioPktsByName = {} as Record<string, EncodedPacket[]>;
       for (const media of medias) {
         pktsByName[media.name] = media.pkts;
+        audioPktsByName[media.name] = media.audioPkts;
       }
       let nextTimestamp = 0;
       const repkts = timeline
@@ -371,24 +388,84 @@ export const V3 = () => {
         });
       setNbSamples(repkts.length);
 
-      console.log("displaying...");
-      console.log(decoderConfig.codec); // wrong codec?...
-      const source = new EncodedVideoPacketSource("avc");
+      const repeatedClips = timeline.flatMap((clip) =>
+        Array(clip.repeat)
+          .fill(null)
+          .map(() => clip),
+      );
+      let ats = 0;
+      let sequenceNumber = 0;
+      const arepkts = [] as EncodedPacket[];
+      for (const clip of repeatedClips) {
+        const apkts = audioPktsByName[clip.name];
+        const vpkts = pktsByName[clip.name];
+        if (clip.effect === "glide") {
+          const clipFrom = vpkts[clip.from];
+          const tsRenderTo = clipFrom.duration * clip.duration;
+          let ai = apkts.findIndex((a) => a.timestamp >= clipFrom.timestamp);
+          const a = apkts[ai];
+          while (
+            ats < Math.min(tsRenderTo, repkts[repkts.length - 1].timestamp)
+          ) {
+            arepkts.push(
+              new EncodedPacket(
+                a.data,
+                a.type,
+                ats,
+                a.duration,
+                sequenceNumber,
+              ),
+            );
+            ats += a.duration;
+            sequenceNumber++;
+          }
+        } else {
+          const clipFrom = vpkts[clip.from];
+          const clipTo = vpkts[clip.to - 1];
+          const tsRenderTo =
+            ats + clipTo.timestamp + clipTo.duration - clipFrom.timestamp;
+          let ai = apkts.findIndex((a) => a.timestamp >= clipFrom.timestamp);
+          while (
+            ats < Math.min(tsRenderTo, repkts[repkts.length - 1].timestamp)
+          ) {
+            const a = apkts[ai];
+            arepkts.push(
+              new EncodedPacket(
+                a.data,
+                a.type,
+                ats,
+                a.duration,
+                sequenceNumber,
+              ),
+            );
+            ats += a.duration;
+            sequenceNumber++;
+            ai++;
+          }
+        }
+      }
+
+      const videoSource = new EncodedVideoPacketSource("avc");
+      const audioSource = new EncodedAudioPacketSource("aac");
       const output = new Output({
         target: new BufferTarget(),
         format: new Mp4OutputFormat(),
       });
-      output.addVideoTrack(source);
-      output.start();
-      let i = 0;
-      while (i < repkts.length) {
+      output.addVideoTrack(videoSource);
+      output.addAudioTrack(audioSource);
+      await output.start();
+      for (let i = 0; i < repkts.length; i++) {
         const pkt = repkts[i];
-        await source.add(pkt, { decoderConfig });
-        setRenderProgress(i / repkts.length);
-        if (i % 100 == 0) {
-          await new Promise((r) => requestAnimationFrame(r));
-        }
-        i++;
+        await videoSource.add(pkt, { decoderConfig: videoDecoderConfig });
+        setRenderProgress((0.5 * i) / repkts.length);
+        if (i % 100 == 0) await new Promise((r) => requestAnimationFrame(r));
+      }
+      for (let i = 0; i < arepkts.length; i++) {
+        await audioSource.add(arepkts[i], {
+          decoderConfig: audioDecoderConfig,
+        });
+        setRenderProgress(0.5 + (0.5 * i) / arepkts.length);
+        if (i % 100 == 0) await new Promise((r) => requestAnimationFrame(r));
       }
       await output.finalize();
 
