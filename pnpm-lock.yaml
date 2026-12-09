@@ -21,7 +21,7 @@ importers:
         specifier: ^0.12.2
         version: 0.12.2
       mediabunny:
-        specifier: link:..\mediabunny
+        specifier: link:../mediabunny
         version: link:../mediabunny
       mp4box:
         specifier: ^2.5.0
