@@ -14,7 +14,7 @@ import {
   Input,
   Mp4OutputFormat,
   Output,
-  QUALITY_VERY_HIGH,
+  Quality,
   UrlSource,
   VIDEO_CODECS,
   VideoCodec,
@@ -28,7 +28,6 @@ import { NumberInput } from "./NumberInput";
 /*
 TODO
 Sounds
-Handle file drop all over
 */
 
 type Media = {
@@ -445,7 +444,7 @@ export const V3 = () => {
       const ctx = x(canvas.getContext("2d"));
       const source = new CanvasSource(canvas, {
         codec: reEncodeCodec,
-        bitrate: QUALITY_VERY_HIGH,
+        quality: new Quality("very-high"),
       });
       const input = new Input({
         formats: ALL_FORMATS,
