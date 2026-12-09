@@ -506,7 +506,7 @@ export const V3 = () => {
     try {
       const canvas = new OffscreenCanvas(width, height);
       const ctx = x(canvas.getContext("2d"));
-      const source = new CanvasSource(canvas, {
+      const videoSource = new CanvasSource(canvas, {
         codec: reEncodeCodec,
         quality: new Quality("very-high"),
       });
@@ -519,16 +519,26 @@ export const V3 = () => {
         format: new Mp4OutputFormat(),
         target: new BufferTarget(),
       });
-      output.addVideoTrack(source);
+      output.addVideoTrack(videoSource);
+
+      const audioSink = new EncodedPacketSink(
+        x(await input.getPrimaryAudioTrack()),
+      );
+      const audioSource = new EncodedAudioPacketSource("aac");
+      output.addAudioTrack(audioSource);
+
       await output.start();
       let i = 0;
+      for await (const apkt of audioSink.packets())
+        audioSource.add(apkt, { decoderConfig: x(audioDecoderConfig) });
       for await (const sample of sink.samples()) {
         sample.draw(ctx, 0, 0, width, height);
-        await source.add(sample.timestamp);
+        await videoSource.add(sample.timestamp);
         sample.close();
         i++;
         setRenderProgress(i / nbSamples);
       }
+
       await output.finalize();
       setVideoSrc(URL.createObjectURL(new Blob([x(output.target.buffer)])));
     } catch (e) {
