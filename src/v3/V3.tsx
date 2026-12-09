@@ -431,7 +431,6 @@ export const V3 = () => {
           return apkt;
         })
         .filter((a) => a.type === "key");
-      console.log(arepkts);
 
       const videoSource = new EncodedVideoPacketSource("avc");
       const audioSource = new EncodedAudioPacketSource("aac");
@@ -1062,10 +1061,11 @@ export const V3 = () => {
                 </a>
               </div>
               <video
+                ref={(elt) => {
+                  elt?.play();
+                }}
                 src={videoSrc}
                 controls
-                autoPlay
-                muted
                 loop
                 style={{ maxWidth: "100%", maxHeight: "80vh" }}
               />
