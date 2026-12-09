@@ -394,30 +394,19 @@ export const V3 = () => {
           .map(() => clip),
       );
       let ats = 0;
-      let sequenceNumber = 0;
-      const arepkts = [] as EncodedPacket[];
+      const arepktsPre = [] as EncodedPacket[];
       for (const clip of repeatedClips) {
-        const apkts = audioPktsByName[clip.name];
-        const vpkts = pktsByName[clip.name];
+        const apkts = x(audioPktsByName[clip.name]);
+        const vpkts = x(pktsByName[clip.name]);
         if (clip.effect === "glide") {
-          const clipFrom = vpkts[clip.from];
+          const clipFrom = x(vpkts[clip.from]);
           const tsRenderTo = clipFrom.duration * clip.duration;
           let ai = apkts.findIndex((a) => a.timestamp >= clipFrom.timestamp);
+          if (ai == -1) throw new Error("aaa");
           const a = apkts[ai];
-          while (
-            ats < Math.min(tsRenderTo, repkts[repkts.length - 1].timestamp)
-          ) {
-            arepkts.push(
-              new EncodedPacket(
-                a.data,
-                a.type,
-                ats,
-                a.duration,
-                sequenceNumber,
-              ),
-            );
+          while (ats < tsRenderTo && ai < apkts.length) {
+            arepktsPre.push(a);
             ats += a.duration;
-            sequenceNumber++;
           }
         } else {
           const clipFrom = vpkts[clip.from];
@@ -425,25 +414,24 @@ export const V3 = () => {
           const tsRenderTo =
             ats + clipTo.timestamp + clipTo.duration - clipFrom.timestamp;
           let ai = apkts.findIndex((a) => a.timestamp >= clipFrom.timestamp);
-          while (
-            ats < Math.min(tsRenderTo, repkts[repkts.length - 1].timestamp)
-          ) {
+          if (ai == -1) throw new Error("aaa");
+          while (ats < tsRenderTo && ai < apkts.length) {
             const a = apkts[ai];
-            arepkts.push(
-              new EncodedPacket(
-                a.data,
-                a.type,
-                ats,
-                a.duration,
-                sequenceNumber,
-              ),
-            );
+            arepktsPre.push(a);
             ats += a.duration;
-            sequenceNumber++;
             ai++;
           }
         }
       }
+      ats = 0;
+      const arepkts = arepktsPre
+        .map((a, i) => {
+          const apkt = new EncodedPacket(a.data, a.type, ats, a.duration, i);
+          ats += a.duration;
+          return apkt;
+        })
+        .filter((a) => a.type === "key");
+      console.log(arepkts);
 
       const videoSource = new EncodedVideoPacketSource("avc");
       const audioSource = new EncodedAudioPacketSource("aac");
@@ -464,7 +452,7 @@ export const V3 = () => {
         await audioSource.add(arepkts[i], {
           decoderConfig: audioDecoderConfig,
         });
-        setRenderProgress(0.5 + (0.5 * i) / arepkts.length);
+        setRenderProgress(0.5 + (0.5 * i) / arepktsPre.length);
         if (i % 100 == 0) await new Promise((r) => requestAnimationFrame(r));
       }
       await output.finalize();
