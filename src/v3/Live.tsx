@@ -12,17 +12,20 @@ import { Icon } from "../components/Icon";
 
 /**
  * TO DO
- * Desktop UI
- * Mobile UI
  * Switch cam
  * Record audio
  * Keyboard shortcuts
  * Chose codec and quality for record
  * Errors handling and display
+ * Fix mobile button bug
  *
  * DONE
  * Glitch effects
  * Record video
+ * Desktop UI
+ * Mobile UI
+ * Fix mobile orientation bug
+ * Stretch UI
  */
 
 const codec = "avc1.42E01F"; // constrained baseline h264
@@ -136,7 +139,7 @@ export const Live = () => {
     const loop = () => {
       camCopyCtx.drawImage(video, 0, 0, width, height);
       const frame = new VideoFrame(camCopyCanvas, {
-        timestamp: performance.now() * 1000,
+        timestamp: performance.now() / 1000,
       });
       encoder.encode(frame, { keyFrame: firstFrame || isKeyframing.current });
       if (isKeyframing.current) isKeyframing.current = false;
@@ -242,6 +245,17 @@ export const Live = () => {
                 }}
                 onMouseUp={() => {
                   isKeyframing.current = false;
+                }}
+              />
+              <input
+                type="range"
+                min="1"
+                max="10"
+                value={stretchFactor}
+                onChange={(evt) => {
+                  setStretchFactor(evt.target.value);
+                  if (isNaN(evt.target.valueAsNumber)) return;
+                  stretchFactorRef.current = evt.target.valueAsNumber;
                 }}
               />
               {recPhase.value === "ready" && (
