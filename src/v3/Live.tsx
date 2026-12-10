@@ -7,6 +7,8 @@ import {
   Output,
   Quality,
 } from "mediabunny";
+import "./Live.css";
+import { Icon } from "../components/Icon";
 
 /**
  * TO DO
@@ -16,6 +18,7 @@ import {
  * Record audio
  * Keyboard shortcuts
  * Chose codec and quality for record
+ * Errors handling and display
  *
  * DONE
  * Glitch effects
@@ -34,9 +37,27 @@ const useMut = <T,>(init: T) => {
   return { value, set, ref };
 };
 
+const LiveButton = ({
+  icon,
+  label,
+  ...props
+}: { icon: string; label: string } & React.DetailedHTMLProps<
+  React.ButtonHTMLAttributes<HTMLButtonElement>,
+  HTMLButtonElement
+>) => (
+  <button className="LiveButton" {...props}>
+    <Icon name={icon} />
+    <span className="no-mobile">{label}</span>
+  </button>
+);
+
+type Phase = "ready" | "busy" | "active";
+
 export const Live = () => {
   const video = useRef<HTMLVideoElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
+
+  const camPhase = useMut<Phase>("ready");
 
   let isStretching = useRef(false);
   let isBreaking = useRef(false);
@@ -46,6 +67,8 @@ export const Live = () => {
   const stretchFactorRef = useRef(+stretchFactor);
 
   const start = async () => {
+    camPhase.set("busy");
+
     if (!video.current) throw new Error("no video element");
     if (!canvas.current) throw new Error("no canvas");
     const ctx = x(canvas.current.getContext("2d"));
@@ -112,18 +135,18 @@ export const Live = () => {
       firstFrame = false;
       requestAnimationFrame(loop);
     };
+    camPhase.set("active");
     loop();
   };
 
-  const recPhase = useMut<"ready" | "starting" | "active" | "finalizing">(
-    "ready",
-  );
+  const recPhase = useMut<Phase>("ready");
   const [recSrc, setRecSrc] = useState("");
 
   const startRecording = async () => {
     if (!canvas.current) throw new Error("no canvas");
 
-    recPhase.set("starting");
+    recPhase.set("busy");
+    setRecSrc("");
     const source = new CanvasSource(canvas.current, {
       codec: "avc",
       quality: new Quality("very-high"),
@@ -140,7 +163,6 @@ export const Live = () => {
         const t = performance.now() / 1000;
         if (t0 === -1) t0 = t;
         const ts = t - t0;
-        console.log(ts);
         await source.add(ts);
         requestAnimationFrame(loop);
       } else {
@@ -154,77 +176,107 @@ export const Live = () => {
   };
 
   const stopRecording = () => {
-    recPhase.set("finalizing");
+    recPhase.set("busy");
   };
 
   return (
-    <div>
-      <button onClick={start}>Start</button>
-      <button
-        onMouseDown={() => {
-          isStretching.current = true;
-        }}
-        onMouseUp={() => {
-          isStretching.current = false;
-        }}
-      >
-        Stretch
-      </button>
-      <button
-        onMouseDown={() => {
-          isGliding.current = true;
-        }}
-        onMouseUp={() => {
-          isGliding.current = false;
-        }}
-      >
-        Glide
-      </button>
-      <button
-        onMouseDown={() => {
-          isBreaking.current = true;
-        }}
-        onMouseUp={() => {
-          isBreaking.current = false;
-        }}
-      >
-        Break
-      </button>
-      <button
-        onMouseDown={() => {
-          isKeyframing.current = true;
-        }}
-        onMouseUp={() => {
-          isKeyframing.current = false;
-        }}
-      >
-        Keyframe
-      </button>
-      <button onClick={startRecording}>Start recording</button>
-      <button onClick={stopRecording}>Stop recording</button>
-      <input
-        type="number"
-        min={1}
-        step={1}
-        value={stretchFactor}
-        onChange={(evt) => {
-          setStretchFactor(evt.target.value);
-          if (isNaN(evt.target.valueAsNumber)) return;
-          stretchFactorRef.current = evt.target.valueAsNumber;
-        }}
-      />
-      <video ref={video} muted style={{ transform: "scaleX(-1)" }} />
-      <canvas ref={canvas} style={{ transform: "scaleX(-1)" }} />
-      {recSrc && (
-        <video
-          src={recSrc}
-          style={{ transform: "scaleX(-1)" }}
-          controls
-          muted
-          autoPlay
-          loop
-        />
-      )}
+    <div className="live">
+      <video className="cam" ref={video} muted />
+      <canvas ref={canvas} />
+      <div className="controls">
+        {camPhase.value === "ready" && (
+          <div>
+            <LiveButton
+              icon="video_camera_front"
+              label="Start cam"
+              onClick={start}
+            />
+          </div>
+        )}
+        {camPhase.value === "active" && (
+          <>
+            <div>
+              <LiveButton
+                icon="wind_power"
+                label="Stretch"
+                onMouseDown={() => {
+                  isStretching.current = true;
+                }}
+                onMouseUp={() => {
+                  isStretching.current = false;
+                }}
+              />
+              <LiveButton
+                icon="arrow_shape_up_stack_2"
+                label="Glide"
+                onMouseDown={() => {
+                  isGliding.current = true;
+                }}
+                onMouseUp={() => {
+                  isGliding.current = false;
+                }}
+              />
+              <LiveButton
+                icon="modeling"
+                label="Break"
+                onMouseDown={() => {
+                  isBreaking.current = true;
+                }}
+                onMouseUp={() => {
+                  isBreaking.current = false;
+                }}
+              />
+              <LiveButton
+                icon="mop"
+                label="Clean"
+                onMouseDown={() => {
+                  isKeyframing.current = true;
+                }}
+                onMouseUp={() => {
+                  isKeyframing.current = false;
+                }}
+              />
+              {recPhase.value === "ready" && (
+                <LiveButton
+                  icon="radio_button_checked"
+                  label="Start recording"
+                  onClick={startRecording}
+                />
+              )}
+              {recPhase.value === "active" && (
+                <LiveButton
+                  icon="stop_circle"
+                  label="Stop recording"
+                  onClick={stopRecording}
+                />
+              )}
+            </div>
+            {recSrc && (
+              <>
+                <div>
+                  <video
+                    className="rec"
+                    src={recSrc}
+                    controls
+                    muted
+                    autoPlay
+                    loop
+                  />
+                </div>
+                <div>
+                  <a
+                    href={recSrc}
+                    download="nvcfjezkvnjk.mp4"
+                    style={{ color: "white", textShadow: "0 0 5px black" }}
+                  >
+                    Download
+                  </a>
+                </div>
+              </>
+            )}
+          </>
+        )}
+      </div>
     </div>
   );
 };
