@@ -54,7 +54,6 @@ const LiveButton = ({
 type Phase = "ready" | "busy" | "active";
 
 export const Live = () => {
-  const video = useRef<HTMLVideoElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
 
   const camPhase = useMut<Phase>("ready");
@@ -69,15 +68,15 @@ export const Live = () => {
   const start = async () => {
     camPhase.set("busy");
 
-    if (!video.current) throw new Error("no video element");
     if (!canvas.current) throw new Error("no canvas");
     const ctx = x(canvas.current.getContext("2d"));
+    const video = document.createElement("video");
 
     const stream = await navigator.mediaDevices.getUserMedia({ video: true });
-    video.current.srcObject = stream;
-    await video.current.play();
-    const width = video.current.videoWidth;
-    const height = video.current.videoHeight;
+    video.srcObject = stream;
+    await video.play();
+    const width = video.videoWidth;
+    const height = video.videoHeight;
     canvas.current.width = width;
     canvas.current.height = height;
 
@@ -126,9 +125,19 @@ export const Live = () => {
     });
     encoder.configure({ codec, width, height });
 
+    // new VideoFrame(video) can return the raw, un-rotated coded buffer on mobile
+    // (e.g. iOS reports landscape coded dims while video/track report portrait).
+    // Drawing into a canvas first forces the browser's display-oriented frame,
+    // baking in the correct orientation before encoding.
+    const camCopyCanvas = new OffscreenCanvas(width, height);
+    const camCopyCtx = x(camCopyCanvas.getContext("2d"));
+
     let firstFrame = true;
     const loop = () => {
-      const frame = new VideoFrame(x(video.current));
+      camCopyCtx.drawImage(video, 0, 0, width, height);
+      const frame = new VideoFrame(camCopyCanvas, {
+        timestamp: performance.now() * 1000,
+      });
       encoder.encode(frame, { keyFrame: firstFrame || isKeyframing.current });
       if (isKeyframing.current) isKeyframing.current = false;
       frame.close();
@@ -181,7 +190,6 @@ export const Live = () => {
 
   return (
     <div className="live">
-      <video className="cam" ref={video} muted />
       <canvas ref={canvas} />
       <div className="controls">
         {camPhase.value === "ready" && (
