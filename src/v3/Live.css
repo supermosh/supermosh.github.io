@@ -43,7 +43,8 @@
   -webkit-user-select: none;
   background-color: black;
 }
-.LiveButton:active {
+.LiveButton:active,
+.LiveButton.--active {
   background-color: var(--info);
 }
 .LiveButton:disabled {

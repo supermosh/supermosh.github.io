@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { x } from "../scratch/lib";
 import {
   BufferTarget,
@@ -43,16 +43,60 @@ const useMut = <T,>(init: T) => {
 const LiveButton = ({
   icon,
   label,
-  ...props
-}: { icon: string; label: string } & React.DetailedHTMLProps<
-  React.ButtonHTMLAttributes<HTMLButtonElement>,
-  HTMLButtonElement
->) => (
-  <button className="LiveButton" {...props}>
-    <Icon name={icon} />
-    <span className="no-mobile">{label}</span>
-  </button>
-);
+  onTrigger = () => {},
+  onRelease = () => {},
+  shortcut = "",
+}: {
+  icon: string;
+  label: string;
+  onTrigger?: () => unknown;
+  onRelease?: () => unknown;
+  shortcut?: string;
+}) => {
+  const [active, setActive] = useState(false);
+  const activeRef = useRef(active);
+
+  const trigger = () => {
+    if (activeRef.current) return;
+    activeRef.current = true;
+    setActive(true);
+    onTrigger();
+  };
+  const release = () => {
+    if (!activeRef.current) return;
+    activeRef.current = false;
+    setActive(false);
+    onRelease();
+  };
+
+  useEffect(() => {
+    const onKeyDown = (evt: KeyboardEvent) => {
+      if (evt.key !== shortcut) return;
+      trigger();
+    };
+    const onKeyUp = (evt: KeyboardEvent) => {
+      if (evt.key !== shortcut) return;
+      release();
+    };
+    addEventListener("keydown", onKeyDown);
+    addEventListener("keyup", onKeyUp);
+    return () => {
+      removeEventListener("keydown", onKeyDown);
+      removeEventListener("keyup", onKeyUp);
+    };
+  }, [shortcut]);
+
+  return (
+    <button
+      className={`LiveButton ${active ? "--active" : ""}`}
+      onClick={trigger}
+      onDoubleClick={release}
+    >
+      <Icon name={icon} />
+      <span className="no-mobile">{label}</span>
+    </button>
+  );
+};
 
 type Phase = "ready" | "busy" | "active";
 
@@ -200,7 +244,7 @@ export const Live = () => {
             <LiveButton
               icon="video_camera_front"
               label="Start cam"
-              onClick={start}
+              onTrigger={start}
             />
           </div>
         )}
@@ -210,42 +254,27 @@ export const Live = () => {
               <LiveButton
                 icon="wind_power"
                 label="Stretch"
-                onMouseDown={() => {
-                  isStretching.current = true;
-                }}
-                onMouseUp={() => {
-                  isStretching.current = false;
-                }}
+                shortcut="s"
+                onTrigger={() => (isStretching.current = true)}
+                onRelease={() => (isStretching.current = false)}
               />
               <LiveButton
                 icon="arrow_shape_up_stack_2"
                 label="Glide"
-                onMouseDown={() => {
-                  isGliding.current = true;
-                }}
-                onMouseUp={() => {
-                  isGliding.current = false;
-                }}
+                onTrigger={() => (isGliding.current = true)}
+                onRelease={() => (isGliding.current = false)}
               />
               <LiveButton
                 icon="modeling"
                 label="Break"
-                onMouseDown={() => {
-                  isBreaking.current = true;
-                }}
-                onMouseUp={() => {
-                  isBreaking.current = false;
-                }}
+                onTrigger={() => (isBreaking.current = true)}
+                onRelease={() => (isBreaking.current = false)}
               />
               <LiveButton
                 icon="mop"
                 label="Clean"
-                onMouseDown={() => {
-                  isKeyframing.current = true;
-                }}
-                onMouseUp={() => {
-                  isKeyframing.current = false;
-                }}
+                onTrigger={() => (isKeyframing.current = true)}
+                onRelease={() => (isKeyframing.current = false)}
               />
               <input
                 type="range"
@@ -262,14 +291,14 @@ export const Live = () => {
                 <LiveButton
                   icon="radio_button_checked"
                   label="Start recording"
-                  onClick={startRecording}
+                  onTrigger={startRecording}
                 />
               )}
               {recPhase.value === "active" && (
                 <LiveButton
                   icon="stop_circle"
                   label="Stop recording"
-                  onClick={stopRecording}
+                  onTrigger={stopRecording}
                 />
               )}
             </div>
