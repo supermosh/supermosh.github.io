@@ -1,20 +1,38 @@
 import { useRef, useState } from "react";
 import { x } from "../scratch/lib";
+import {
+  BufferTarget,
+  CanvasSource,
+  Mp4OutputFormat,
+  Output,
+  Quality,
+} from "mediabunny";
 
 /**
  * TO DO
  * Desktop UI
  * Mobile UI
  * Switch cam
- * Record video
  * Record audio
  * Keyboard shortcuts
+ * Chose codec and quality for record
  *
  * DONE
  * Glitch effects
+ * Record video
  */
 
 const codec = "avc1.42E01F"; // constrained baseline h264
+
+const useMut = <T,>(init: T) => {
+  const [value, setValue] = useState(init);
+  const ref = useRef(value);
+  const set = (newValue: T) => {
+    setValue(newValue);
+    ref.current = newValue;
+  };
+  return { value, set, ref };
+};
 
 export const Live = () => {
   const video = useRef<HTMLVideoElement>(null);
@@ -96,6 +114,49 @@ export const Live = () => {
     };
     loop();
   };
+
+  const recPhase = useMut<"ready" | "starting" | "active" | "finalizing">(
+    "ready",
+  );
+  const [recSrc, setRecSrc] = useState("");
+
+  const startRecording = async () => {
+    if (!canvas.current) throw new Error("no canvas");
+
+    recPhase.set("starting");
+    const source = new CanvasSource(canvas.current, {
+      codec: "avc",
+      quality: new Quality("very-high"),
+    });
+    const output = new Output({
+      format: new Mp4OutputFormat(),
+      target: new BufferTarget(),
+    });
+    output.addVideoTrack(source);
+    await output.start();
+    let t0 = -1;
+    const loop = async () => {
+      if (recPhase.ref.current === "active") {
+        const t = performance.now() / 1000;
+        if (t0 === -1) t0 = t;
+        const ts = t - t0;
+        console.log(ts);
+        await source.add(ts);
+        requestAnimationFrame(loop);
+      } else {
+        await output.finalize();
+        setRecSrc(URL.createObjectURL(new Blob([x(output.target.buffer)])));
+        recPhase.set("ready");
+      }
+    };
+    recPhase.set("active");
+    loop();
+  };
+
+  const stopRecording = () => {
+    recPhase.set("finalizing");
+  };
+
   return (
     <div>
       <button onClick={start}>Start</button>
@@ -139,6 +200,8 @@ export const Live = () => {
       >
         Keyframe
       </button>
+      <button onClick={startRecording}>Start recording</button>
+      <button onClick={stopRecording}>Stop recording</button>
       <input
         type="number"
         min={1}
@@ -152,6 +215,16 @@ export const Live = () => {
       />
       <video ref={video} muted style={{ transform: "scaleX(-1)" }} />
       <canvas ref={canvas} style={{ transform: "scaleX(-1)" }} />
+      {recSrc && (
+        <video
+          src={recSrc}
+          style={{ transform: "scaleX(-1)" }}
+          controls
+          muted
+          autoPlay
+          loop
+        />
+      )}
     </div>
   );
 };
