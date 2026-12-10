@@ -14,10 +14,8 @@ import { Icon } from "../components/Icon";
  * TO DO
  * Switch cam
  * Record audio
- * Keyboard shortcuts
  * Chose codec and quality for record
  * Errors handling and display
- * Fix mobile button bug
  *
  * DONE
  * Glitch effects
@@ -26,6 +24,8 @@ import { Icon } from "../components/Icon";
  * Mobile UI
  * Fix mobile orientation bug
  * Stretch UI
+ * Keyboard shortcuts
+ * Fix mobile button bug
  */
 
 const codec = "avc1.42E01F"; // constrained baseline h264
@@ -213,7 +213,7 @@ export const Live = () => {
 
   const startRecording = async () => {
     if (!canvas.current) throw new Error("no canvas");
-
+    if (recPhase.ref.current !== "ready") return;
     recPhase.set("busy");
     setRecSrc("");
     const source = new CanvasSource(canvas.current, {
@@ -245,6 +245,7 @@ export const Live = () => {
   };
 
   const stopRecording = () => {
+    if (recPhase.ref.current !== "active") return;
     recPhase.set("busy");
   };
 
@@ -306,20 +307,14 @@ export const Live = () => {
                   stretchFactorRef.current = evt.target.valueAsNumber;
                 }}
               />
-              {recPhase.value === "ready" && (
-                <LiveButton
-                  icon="radio_button_checked"
-                  label="Start recording"
-                  onTrigger={startRecording}
-                />
-              )}
-              {recPhase.value === "active" && (
-                <LiveButton
-                  icon="stop_circle"
-                  label="Stop recording"
-                  onTrigger={stopRecording}
-                />
-              )}
+              <LiveButton
+                icon="stop_circle"
+                label="Record"
+                shortcut="r"
+                onTrigger={startRecording}
+                onRelease={stopRecording}
+                toggle
+              />
             </div>
             {recSrc && (
               <>
