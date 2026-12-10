@@ -46,27 +46,41 @@ const LiveButton = ({
   onTrigger = () => {},
   onRelease = () => {},
   shortcut = "",
+  toggle = false,
 }: {
   icon: string;
   label: string;
   onTrigger?: () => unknown;
   onRelease?: () => unknown;
   shortcut?: string;
+  toggle?: boolean;
 }) => {
   const [active, setActive] = useState(false);
   const activeRef = useRef(active);
 
   const trigger = () => {
-    if (activeRef.current) return;
-    activeRef.current = true;
-    setActive(true);
-    onTrigger();
+    if (toggle) {
+      if (activeRef.current) return;
+      activeRef.current = true;
+      setActive(true);
+      onTrigger();
+    } else {
+      onTrigger();
+      setActive(true);
+      requestAnimationFrame(() => {
+        setActive(false);
+      });
+    }
   };
   const release = () => {
-    if (!activeRef.current) return;
-    activeRef.current = false;
-    setActive(false);
-    onRelease();
+    if (toggle) {
+      if (!activeRef.current) return;
+      activeRef.current = false;
+      setActive(false);
+      onRelease();
+    } else {
+      onRelease();
+    }
   };
 
   useEffect(() => {
@@ -89,8 +103,7 @@ const LiveButton = ({
   return (
     <button
       className={`LiveButton ${active ? "--active" : ""}`}
-      onClick={trigger}
-      onDoubleClick={release}
+      onClick={toggle && active ? release : trigger}
     >
       <Icon name={icon} />
       <span className="no-mobile">{label}</span>
@@ -255,24 +268,30 @@ export const Live = () => {
                 icon="wind_power"
                 label="Stretch"
                 shortcut="s"
+                toggle
                 onTrigger={() => (isStretching.current = true)}
                 onRelease={() => (isStretching.current = false)}
               />
               <LiveButton
                 icon="arrow_shape_up_stack_2"
                 label="Glide"
+                shortcut="g"
+                toggle
                 onTrigger={() => (isGliding.current = true)}
                 onRelease={() => (isGliding.current = false)}
               />
               <LiveButton
                 icon="modeling"
                 label="Break"
+                shortcut="b"
+                toggle
                 onTrigger={() => (isBreaking.current = true)}
                 onRelease={() => (isBreaking.current = false)}
               />
               <LiveButton
                 icon="mop"
                 label="Clean"
+                shortcut="c"
                 onTrigger={() => (isKeyframing.current = true)}
                 onRelease={() => (isKeyframing.current = false)}
               />
