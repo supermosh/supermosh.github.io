@@ -1,11 +1,31 @@
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { x } from "../scratch/lib";
+
+/**
+ * TO DO
+ * Desktop UI
+ * Mobile UI
+ * Switch cam
+ * Record video
+ * Record audio
+ * Keyboard shortcuts
+ *
+ * DONE
+ * Glitch effects
+ */
 
 const codec = "avc1.42E01F"; // constrained baseline h264
 
 export const Live = () => {
   const video = useRef<HTMLVideoElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
+
+  let isStretching = useRef(false);
+  let isBreaking = useRef(false);
+  let isGliding = useRef(false);
+  let isKeyframing = useRef(false);
+  const [stretchFactor, setStretchFactor] = useState("4");
+  const stretchFactorRef = useRef(+stretchFactor);
 
   const start = async () => {
     if (!video.current) throw new Error("no video element");
@@ -19,10 +39,6 @@ export const Live = () => {
     const height = video.current.videoHeight;
     canvas.current.width = width;
     canvas.current.height = height;
-
-    let isStretching = false;
-    let isBreaking = false;
-    let isGliding = false;
 
     let decoderConfigured = false;
     let needsKeyFrame = true;
@@ -53,14 +69,15 @@ export const Live = () => {
         needsKeyFrame = false;
 
         // glitch
-        if (isBreaking) return;
-        if (isGliding && lastChunk) {
+        if (isBreaking.current) return;
+        if (isGliding.current && lastChunk) {
           decoder.decode(lastChunk);
           return;
         }
         lastChunk = chunk;
-        if (isStretching) {
-          for (let i = 0; i < 4; i++) decoder.decode(chunk);
+        if (isStretching.current) {
+          for (let i = 0; i < stretchFactorRef.current; i++)
+            decoder.decode(chunk);
           return;
         }
         decoder.decode(chunk);
@@ -71,7 +88,8 @@ export const Live = () => {
     let firstFrame = true;
     const loop = () => {
       const frame = new VideoFrame(x(video.current));
-      encoder.encode(frame, { keyFrame: firstFrame });
+      encoder.encode(frame, { keyFrame: firstFrame || isKeyframing.current });
+      if (isKeyframing.current) isKeyframing.current = false;
       frame.close();
       firstFrame = false;
       requestAnimationFrame(loop);
@@ -81,8 +99,59 @@ export const Live = () => {
   return (
     <div>
       <button onClick={start}>Start</button>
-      <video ref={video} muted />
-      <canvas ref={canvas} />
+      <button
+        onMouseDown={() => {
+          isStretching.current = true;
+        }}
+        onMouseUp={() => {
+          isStretching.current = false;
+        }}
+      >
+        Stretch
+      </button>
+      <button
+        onMouseDown={() => {
+          isGliding.current = true;
+        }}
+        onMouseUp={() => {
+          isGliding.current = false;
+        }}
+      >
+        Glide
+      </button>
+      <button
+        onMouseDown={() => {
+          isBreaking.current = true;
+        }}
+        onMouseUp={() => {
+          isBreaking.current = false;
+        }}
+      >
+        Break
+      </button>
+      <button
+        onMouseDown={() => {
+          isKeyframing.current = true;
+        }}
+        onMouseUp={() => {
+          isKeyframing.current = false;
+        }}
+      >
+        Keyframe
+      </button>
+      <input
+        type="number"
+        min={1}
+        step={1}
+        value={stretchFactor}
+        onChange={(evt) => {
+          setStretchFactor(evt.target.value);
+          if (isNaN(evt.target.valueAsNumber)) return;
+          stretchFactorRef.current = evt.target.valueAsNumber;
+        }}
+      />
+      <video ref={video} muted style={{ transform: "scaleX(-1)" }} />
+      <canvas ref={canvas} style={{ transform: "scaleX(-1)" }} />
     </div>
   );
 };
