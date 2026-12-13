@@ -303,13 +303,23 @@ export const V3 = () => {
     setMedias([...medias]);
 
     try {
-      media.poster = await getPoster(file);
+      console.log(file.type);
+      if (file.type.startsWith("video/")) {
+        media.poster = await getPoster(file);
+        setMedias(medias.map((m) => ({ ...m })));
+        await convert(media);
+      } else if (file.type.startsWith("image/")) {
+        media.poster = URL.createObjectURL(file);
+        throw new Error("not implemented yet");
+      } else {
+        throw new Error(`Unsupported file type ${file.type}`);
+      }
     } catch (e) {
       media.conversionError = `${e}`;
+      media.isConverting = false;
+      media.conversionProgress = 0;
+      setMedias(medias.map((m) => ({ ...m })));
     }
-    setMedias(medias.map((m) => ({ ...m })));
-    await convert(media);
-
     evt.target.value = "";
   };
 
@@ -544,11 +554,11 @@ export const V3 = () => {
           </div>
 
           <div className="inline-space">
-            <span>Add video:</span>
+            <span>Add video/photo:</span>
             <input
               ref={fileInputRef}
               type="file"
-              accept="video/*"
+              accept="video/*,image/*"
               onChange={onUpload}
               disabled={medias.some((media) => media.isConverting)}
             />
