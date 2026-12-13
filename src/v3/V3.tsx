@@ -70,8 +70,8 @@ export const V3 = () => {
       evt.preventDefault();
       setIsDragging(false);
       const input = fileInputRef.current;
-      const [file] = evt.dataTransfer?.files ?? [];
-      if (!input || input.disabled || !file) return;
+      const files = evt.dataTransfer?.files ?? [];
+      if (!input || files.length) return;
       input.files = evt.dataTransfer!.files;
       input.dispatchEvent(new Event("change", { bubbles: true }));
     };
@@ -189,12 +189,14 @@ export const V3 = () => {
   const onUpload = async (
     evt: React.ChangeEvent<HTMLInputElement, HTMLInputElement>,
   ) => {
-    const [file] = evt.target.files ?? [];
-    if (!file) {
-      console.warn("Should upload at least one file");
-      return;
+    const files = evt.target.files ?? [];
+    evt.target.value = "";
+    for (const file of files) {
+      await uploadFile(file);
     }
+  };
 
+  const uploadFile = async (file: File) => {
     let name = file.name;
     let newNameSuffix = 1;
     while (medias.ref.current.some((upload) => upload.name === name)) {
@@ -244,7 +246,6 @@ export const V3 = () => {
       media.conversionProgress = 0;
       medias.set(media);
     }
-    evt.target.value = "";
   };
 
   const resize = () => {
@@ -418,6 +419,8 @@ export const V3 = () => {
     media.width === width &&
     media.height === height;
 
+  const validMedias = medias.arr.filter(isMediaValid);
+
   return (
     <div className="v3">
       <section>
@@ -486,7 +489,7 @@ export const V3 = () => {
               type="file"
               accept="video/*,image/*"
               onChange={onUpload}
-              disabled={medias.arr.some((media) => media.isConverting)}
+              multiple
             />
           </div>
 
@@ -677,7 +680,7 @@ export const V3 = () => {
                             updateTimeline();
                           }}
                         >
-                          {medias.arr.filter(isMediaValid).map((media) => (
+                          {validMedias.map((media) => (
                             <option key={media.name} value={media.name}>
                               {media.name}
                             </option>
@@ -850,17 +853,17 @@ export const V3 = () => {
             </div>
           )}
           <div>
-            {medias.arr.length > 0 && medias.arr.every(isMediaValid) && (
+            {!!validMedias.length && (
               <button
                 onClick={() => {
                   setTimeline([
                     ...timeline,
                     {
                       id: Math.random(),
-                      name: medias.arr[0].name,
+                      name: validMedias[0].name,
                       effect: "copy",
                       from: 0,
-                      to: medias.arr[0].pkts.length,
+                      to: validMedias[0].pkts.length,
                       rate: 0.5,
                       duration: 100,
                       warning: "",
