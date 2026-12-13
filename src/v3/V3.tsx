@@ -24,7 +24,14 @@ import { useEffect, useRef, useState } from "react";
 
 import { x } from "../scratch/lib";
 import { NumberInput } from "./NumberInput";
-import { convertImage, Media, getPoster, Clip, moshers } from "./core";
+import {
+  convertImage,
+  Media,
+  getPoster,
+  Clip,
+  moshers,
+  useMutArr,
+} from "./core";
 import { TimedVideo } from "./TimedVideo";
 
 export const V3 = () => {
@@ -32,7 +39,7 @@ export const V3 = () => {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [width, setWidth] = useState(1920);
   const [height, setHeight] = useState(1080);
-  const [medias, setMedias] = useState<Media[]>([]);
+  const medias = useMutArr<Media>("name");
   const [decoderConfig, setDecoderConfig] = useState<VideoDecoderConfig | null>(
     null,
   );
@@ -91,13 +98,13 @@ export const V3 = () => {
     media.isConverting = true;
     media.conversionProgress = 0;
     media.conversionError = "";
-    setMedias(medias.map((m) => (m.name === media.name ? { ...media } : m)));
+    medias.set(media);
 
     const cancel = () => {
       media.isConverting = false;
       media.conversionProgress = 0;
       media.conversionError = "";
-      setMedias(medias.map((m) => (m.name === media.name ? { ...media } : m)));
+      medias.set(media);
       pendingConversionCancels.current.delete(media.name);
     };
 
@@ -131,9 +138,7 @@ export const V3 = () => {
         throw new Error("Failed to convert to baseline h264 (avc1.42c02a).");
       conversion.onProgress = async (progress: number) => {
         media.conversionProgress = progress;
-        setMedias(
-          medias.map((m) => (m.name === media.name ? { ...media } : m)),
-        );
+        medias.set(media);
 
         if (pendingConversionCancels.current.has(media.name)) {
           await conversion.cancel();
@@ -171,13 +176,13 @@ export const V3 = () => {
       media.pkts = pkts;
       media.width = width;
       media.height = height;
-      setMedias(medias.map((m) => (m.name === media.name ? { ...media } : m)));
+      medias.set(media);
     } catch (e) {
       console.error(e);
       media.isConverting = false;
       media.conversionError = `${e} | Conversion failed, try using another video or another browser`;
       media.conversionProgress = 0;
-      setMedias(medias.map((m) => (m.name === media.name ? { ...media } : m)));
+      medias.set(media);
     }
   };
 
@@ -192,7 +197,7 @@ export const V3 = () => {
 
     let name = file.name;
     let newNameSuffix = 1;
-    while (medias.some((upload) => upload.name === name)) {
+    while (medias.ref.current.some((upload) => upload.name === name)) {
       name = `${file.name}_${newNameSuffix}`;
       newNameSuffix++;
     }
@@ -211,13 +216,12 @@ export const V3 = () => {
       width,
       height,
     };
-    medias.push(media);
-    setMedias([...medias]);
+    medias.add(media);
 
     try {
       if (file.type.startsWith("video/")) {
         media.poster = await getPoster(file);
-        setMedias(medias.map((m) => ({ ...m })));
+        medias.set(media);
         await convert(media);
       } else if (file.type.startsWith("image/")) {
         const { poster, pkts, decoderConfig } = await convertImage({
@@ -228,7 +232,7 @@ export const V3 = () => {
         media.poster = poster;
         media.pkts = pkts;
         media.isConverting = false;
-        setMedias(medias.map((m) => ({ ...m })));
+        medias.set(media);
         setDecoderConfig(decoderConfig);
       } else {
         throw new Error(`Unsupported file type ${file.type}`);
@@ -238,16 +242,18 @@ export const V3 = () => {
       media.conversionError = `${e}`;
       media.isConverting = false;
       media.conversionProgress = 0;
-      setMedias(medias.map((m) => ({ ...m })));
+      medias.set(media);
     }
     evt.target.value = "";
   };
 
-  const resize = async () => {
-    for (const media of medias) {
-      if (media.width === width && media.height === height) continue;
-      await convert(media);
-    }
+  const resize = () => {
+    Promise.all(
+      medias.ref.current.map((media) => {
+        if (media.width === width && media.height === height) return;
+        return convert(media);
+      }),
+    );
   };
 
   const render = async () => {
@@ -259,7 +265,7 @@ export const V3 = () => {
 
     try {
       const pktsByName = {} as Record<string, EncodedPacket[]>;
-      for (const media of medias) {
+      for (const media of medias.ref.current) {
         pktsByName[media.name] = media.pkts;
       }
       let nextTimestamp = 0;
@@ -347,7 +353,7 @@ export const V3 = () => {
   const updateTimeline = () => {
     // fuck it. update everythang in place, but rebuild timeline on change time. also check for bounds and stuff.
     timeline.forEach((clip, i) => {
-      const media = x(medias.find((m) => m.name === clip.name));
+      const media = x(medias.ref.current.find((m) => m.name === clip.name));
       clip.from = Math.max(clip.from, 0);
       if (clip.effect === "copy" || clip.effect === "stretch") {
         clip.from = Math.min(clip.from, media.pkts.length - 1);
@@ -464,7 +470,7 @@ export const V3 = () => {
             <button
               onClick={resize}
               disabled={
-                !medias.some(
+                !medias.arr.some(
                   (media) => media.width !== width || media.height !== height,
                 )
               }
@@ -480,17 +486,17 @@ export const V3 = () => {
               type="file"
               accept="video/*,image/*"
               onChange={onUpload}
-              disabled={medias.some((media) => media.isConverting)}
+              disabled={medias.arr.some((media) => media.isConverting)}
             />
           </div>
 
-          {medias.length == 0 && (
+          {medias.arr.length == 0 && (
             <div className="text-info">No videos added yet</div>
           )}
         </div>
 
         <div>
-          {medias.map((media) => (
+          {medias.arr.map((media) => (
             <div
               key={media.name}
               className="card"
@@ -573,7 +579,7 @@ export const V3 = () => {
                     setTimeline(
                       timeline.filter((clip) => clip.name !== media.name),
                     );
-                    setMedias(medias.filter((m) => m.name !== media.name));
+                    medias.remove(media);
                   }}
                   disabled={media.isConverting}
                 >
@@ -588,7 +594,7 @@ export const V3 = () => {
       <section>
         <h1 className="section-heading">Timeline</h1>
         <div className="section-body">
-          {medias.length === 0 && (
+          {medias.arr.length === 0 && (
             <div className="text-info">
               Please add videos to create a timeline
             </div>
@@ -605,7 +611,9 @@ export const V3 = () => {
               }}
             >
               {timeline.map((clip, clipIndex) => {
-                const media = medias.find((media) => media.name === clip.name)!;
+                const media = medias.arr.find(
+                  (media) => media.name === clip.name,
+                )!;
                 const isImage = media.pkts.length === 1;
 
                 return (
@@ -669,7 +677,7 @@ export const V3 = () => {
                             updateTimeline();
                           }}
                         >
-                          {medias.filter(isMediaValid).map((media) => (
+                          {medias.arr.filter(isMediaValid).map((media) => (
                             <option key={media.name} value={media.name}>
                               {media.name}
                             </option>
@@ -842,17 +850,17 @@ export const V3 = () => {
             </div>
           )}
           <div>
-            {medias.length > 0 && medias.every(isMediaValid) && (
+            {medias.arr.length > 0 && medias.arr.every(isMediaValid) && (
               <button
                 onClick={() => {
                   setTimeline([
                     ...timeline,
                     {
                       id: Math.random(),
-                      name: medias[0].name,
+                      name: medias.arr[0].name,
                       effect: "copy",
                       from: 0,
-                      to: medias[0].pkts.length,
+                      to: medias.arr[0].pkts.length,
                       rate: 0.5,
                       duration: 100,
                       warning: "",
@@ -881,7 +889,7 @@ export const V3 = () => {
               disabled={
                 isRendering ||
                 timeline.length === 0 ||
-                medias.some((m) => m.width !== width || m.height !== height)
+                medias.arr.some((m) => m.width !== width || m.height !== height)
               }
             >
               Render
@@ -912,7 +920,9 @@ export const V3 = () => {
             {timeline.length === 0 && (
               <span className="text-info">No clips in timeline</span>
             )}
-            {medias.some((m) => m.width !== width || m.height !== height) && (
+            {medias.arr.some(
+              (m) => m.width !== width || m.height !== height,
+            ) && (
               <span className="text-warning">
                 Not all media are of the desired render resolution
               </span>

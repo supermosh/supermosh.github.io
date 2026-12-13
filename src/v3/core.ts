@@ -52,6 +52,26 @@ export const useMut = <T>(initialValue: T) => {
   return { value, ref, set };
 };
 
+export const useMutArr = <T>(key: keyof T) => {
+  const [arr, setArr] = useState([] as T[]);
+  const ref = useRef(arr);
+  const add = (value: T) => {
+    ref.current.push(value);
+    setArr([...ref.current]);
+  };
+  const set = (value: T) => {
+    ref.current = ref.current.map((v) =>
+      v[key] === value[key] ? { ...value } : v,
+    );
+    setArr(ref.current);
+  };
+  const remove = (value: T) => {
+    ref.current = ref.current.filter((v) => v[key] !== value[key]);
+    setArr(ref.current);
+  };
+  return { arr, ref, add, set, remove };
+};
+
 export const moshers = {
   copy: (from: number, to: number) =>
     Array(to - from)
