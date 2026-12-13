@@ -10,7 +10,7 @@ Supermosh brings datamoshing capabilities to everyone through a free web-based e
 
 [⏯️ Try it out](https://supermosh.github.io/)
 
-[📺 Watch the tutorial](https://youtu.be/M1OCjF-aJyo)
+[📺 Watch the tutorial](https://www.youtube.com/watch?v=XRUw0BtkUXc)
 
 [🐛 Report a bug](https://github.com/supermosh/supermosh.github.io/issues)
 
