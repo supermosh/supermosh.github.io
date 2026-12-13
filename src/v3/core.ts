@@ -13,6 +13,7 @@ import {
   VideoSampleSink,
 } from "mediabunny";
 import { x } from "../scratch/lib";
+import { useRef, useState } from "react";
 
 export type Media = {
   name: string;
@@ -39,6 +40,16 @@ export type Clip = {
   previewFrame: number;
   repeat: number;
   keepKeys: boolean;
+};
+
+export const useMut = <T>(initialValue: T) => {
+  const [value, setValue] = useState(initialValue);
+  const ref = useRef(initialValue);
+  const set = (newValue: T) => {
+    ref.current = newValue;
+    setValue(newValue);
+  };
+  return { value, ref, set };
 };
 
 export const moshers = {
