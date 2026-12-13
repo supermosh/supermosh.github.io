@@ -30,6 +30,20 @@ import { TimedVideo } from "./TimedVideo";
 export const V3 = () => {
   const [isDragging, setIsDragging] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const [width, setWidth] = useState(1920);
+  const [height, setHeight] = useState(1080);
+  const [medias, setMedias] = useState<Media[]>([]);
+  const [decoderConfig, setDecoderConfig] = useState<VideoDecoderConfig | null>(
+    null,
+  );
+  const pendingConversionCancels = useRef<Set<string>>(new Set());
+  const [timeline, setTimeline] = useState<Clip[]>([]);
+  const [isRendering, setIsRendering] = useState(false);
+  const [renderProgress, setRenderProgress] = useState(0);
+  const [renderError, setRenderError] = useState("");
+  const [nbSamples, setNbSamples] = useState(0);
+  const [videoSrc, setVideoSrc] = useState("");
+  const [reEncodeCodec, setReEncodeCodec] = useState<VideoCodec>("avc");
 
   useEffect(() => {
     const hasFiles = (evt: DragEvent) =>
@@ -66,22 +80,6 @@ export const V3 = () => {
       window.removeEventListener("drop", onDrop);
     };
   }, []);
-
-  const [width, setWidth] = useState(1920);
-  const [height, setHeight] = useState(1080);
-
-  const [medias, setMedias] = useState<Media[]>([]);
-  const [decoderConfig, setDecoderConfig] = useState<VideoDecoderConfig | null>(
-    null,
-  );
-  const [timeline, setTimeline] = useState<Clip[]>([]);
-  const [videoSrc, setVideoSrc] = useState("");
-  const [isRendering, setIsRendering] = useState(false);
-  const [renderProgress, setRenderProgress] = useState(0);
-  const pendingConversionCancels = useRef<Set<string>>(new Set());
-  const [renderError, setRenderError] = useState("");
-  const [nbSamples, setNbSamples] = useState(0);
-  const [reEncodeCodec, setReEncodeCodec] = useState<VideoCodec>("avc");
 
   const keyframesAt = (pkts: EncodedPacket[]) =>
     pkts
@@ -245,6 +243,13 @@ export const V3 = () => {
     evt.target.value = "";
   };
 
+  const resize = async () => {
+    for (const media of medias) {
+      if (media.width === width && media.height === height) continue;
+      await convert(media);
+    }
+  };
+
   const render = async () => {
     if (!decoderConfig) return;
     setIsRendering(true);
@@ -336,13 +341,6 @@ export const V3 = () => {
       setIsRendering(false);
       setRenderProgress(0);
       setVideoSrc("");
-    }
-  };
-
-  const resize = async () => {
-    for (const media of medias) {
-      if (media.width === width && media.height === height) continue;
-      await convert(media);
     }
   };
 
