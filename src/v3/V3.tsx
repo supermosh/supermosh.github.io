@@ -24,11 +24,7 @@ import { useEffect, useRef, useState, VideoHTMLAttributes } from "react";
 
 import { x } from "../scratch/lib";
 import { NumberInput } from "./NumberInput";
-
-/*
-TODO
-Sounds
-*/
+import { convertImage } from "./core";
 
 type Media = {
   name: string;
@@ -303,13 +299,31 @@ export const V3 = () => {
     setMedias([...medias]);
 
     try {
-      media.poster = await getPoster(file);
+      if (file.type.startsWith("video/")) {
+        media.poster = await getPoster(file);
+        setMedias(medias.map((m) => ({ ...m })));
+        await convert(media);
+      } else if (file.type.startsWith("image/")) {
+        const { poster, pkts } = await convertImage({
+          file,
+          width,
+          height,
+          setDecoderConfig,
+        });
+        media.poster = poster;
+        media.pkts = pkts;
+        media.isConverting = false;
+        setMedias(medias.map((m) => ({ ...m })));
+      } else {
+        throw new Error(`Unsupported file type ${file.type}`);
+      }
     } catch (e) {
+      console.error(e);
       media.conversionError = `${e}`;
+      media.isConverting = false;
+      media.conversionProgress = 0;
+      setMedias(medias.map((m) => ({ ...m })));
     }
-    setMedias(medias.map((m) => ({ ...m })));
-    await convert(media);
-
     evt.target.value = "";
   };
 
@@ -544,11 +558,11 @@ export const V3 = () => {
           </div>
 
           <div className="inline-space">
-            <span>Add video:</span>
+            <span>Add video/photo:</span>
             <input
               ref={fileInputRef}
               type="file"
-              accept="video/*"
+              accept="video/*,image/*"
               onChange={onUpload}
               disabled={medias.some((media) => media.isConverting)}
             />
@@ -676,6 +690,7 @@ export const V3 = () => {
             >
               {timeline.map((clip, clipIndex) => {
                 const media = medias.find((media) => media.name === clip.name)!;
+                const isImage = media.pkts.length === 1;
 
                 return (
                   <div
@@ -686,38 +701,46 @@ export const V3 = () => {
                     }}
                   >
                     <div className="clip-video">
-                      <TimedVideo
-                        src={media.url}
-                        time={clip.previewFrame * media.pkts[0].duration}
-                        style={{
-                          aspectRatio: width / height,
-                          objectFit: "cover",
-                        }}
-                      />
-                      <input
-                        type="range"
-                        value={clip.from}
-                        onChange={(evt) => {
-                          clip.from = evt.target.valueAsNumber;
-                          clip.previewFrame = clip.from;
-                          updateTimeline();
-                        }}
-                        min={0}
-                        max={media.pkts.length - 1}
-                      />
-                      {(clip.effect === "copy" ||
-                        clip.effect === "stretch") && (
-                        <input
-                          type="range"
-                          value={clip.to}
-                          onChange={(evt) => {
-                            clip.to = evt.target.valueAsNumber;
-                            clip.previewFrame = clip.to;
-                            updateTimeline();
+                      {isImage ? (
+                        <img src={media.poster} />
+                      ) : (
+                        <TimedVideo
+                          src={media.url}
+                          time={clip.previewFrame * media.pkts[0].duration}
+                          style={{
+                            aspectRatio: width / height,
+                            objectFit: "cover",
                           }}
-                          min={0}
-                          max={media.pkts.length - 1}
                         />
+                      )}
+                      {!isImage && (
+                        <>
+                          <input
+                            type="range"
+                            value={clip.from}
+                            onChange={(evt) => {
+                              clip.from = evt.target.valueAsNumber;
+                              clip.previewFrame = clip.from;
+                              updateTimeline();
+                            }}
+                            min={0}
+                            max={media.pkts.length - 1}
+                          />
+                          {(clip.effect === "copy" ||
+                            clip.effect === "stretch") && (
+                            <input
+                              type="range"
+                              value={clip.to}
+                              onChange={(evt) => {
+                                clip.to = evt.target.valueAsNumber;
+                                clip.previewFrame = clip.to;
+                                updateTimeline();
+                              }}
+                              min={0}
+                              max={media.pkts.length - 1}
+                            />
+                          )}
+                        </>
                       )}
                     </div>
                     <div>
