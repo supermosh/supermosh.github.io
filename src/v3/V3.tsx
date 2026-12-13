@@ -20,94 +20,12 @@ import {
   VideoCodec,
   VideoSampleSink,
 } from "mediabunny";
-import { useEffect, useRef, useState, VideoHTMLAttributes } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { x } from "../scratch/lib";
 import { NumberInput } from "./NumberInput";
-import { convertImage } from "./core";
-
-type Media = {
-  name: string;
-  file: File;
-  url: string;
-  poster: string;
-  pkts: EncodedPacket[];
-  isConverting: boolean;
-  conversionProgress: number;
-  conversionError: string;
-  width: number;
-  height: number;
-};
-
-type Clip = {
-  id: number;
-  name: string;
-  effect: "copy" | "glide" | "stretch";
-  from: number;
-  to: number;
-  rate: number;
-  duration: number;
-  warning: string;
-  previewFrame: number;
-  repeat: number;
-  keepKeys: boolean;
-};
-
-const moshers = {
-  copy: (from: number, to: number) =>
-    Array(to - from)
-      .fill(null)
-      .map((_, i) => from + i),
-  glide: (at: number, duration: number) =>
-    Array(duration)
-      .fill(null)
-      .map(() => at),
-  stretch: (from: number, to: number, rate: number) => {
-    const length = Math.floor((to - from) / rate);
-    return Array(length)
-      .fill(null)
-      .map((_, i) => Math.floor(from + i * rate));
-  },
-};
-
-const getPoster = async (file: File) => {
-  const input = new Input({
-    formats: ALL_FORMATS,
-    source: new BlobSource(file),
-  });
-  const track = await input.getPrimaryVideoTrack();
-  if (!track) throw new Error("No video track");
-  const decodable = await track.canDecode();
-  if (!decodable) throw new Error("Can't decode");
-  const sink = new VideoSampleSink(track);
-
-  let sample = await sink.getSample(0);
-  // some videos don't start with a 0 timestamp
-  if (!sample) {
-    const samples = sink.samples();
-    for await (const s of samples) {
-      sample = s;
-      continue;
-    }
-  }
-  sample = x(sample);
-
-  const canvas = new OffscreenCanvas(sample.codedWidth, sample.codedHeight);
-  const ctx = x(canvas.getContext("2d"));
-  sample.draw(ctx, 0, 0);
-  sample.close();
-  const blob = await canvas.convertToBlob();
-  return URL.createObjectURL(blob);
-};
-
-const TimedVideo = ({
-  time,
-  ...props
-}: VideoHTMLAttributes<HTMLVideoElement> & { time: number }) => {
-  const [elt, setElt] = useState(null as HTMLVideoElement | null);
-  if (elt && !isNaN(time)) elt.currentTime = time;
-  return <video {...props} ref={setElt} />;
-};
+import { convertImage, Media, getPoster, Clip, moshers } from "./core";
+import { TimedVideo } from "./TimedVideo";
 
 export const V3 = () => {
   const [isDragging, setIsDragging] = useState(false);
@@ -304,16 +222,16 @@ export const V3 = () => {
         setMedias(medias.map((m) => ({ ...m })));
         await convert(media);
       } else if (file.type.startsWith("image/")) {
-        const { poster, pkts } = await convertImage({
+        const { poster, pkts, decoderConfig } = await convertImage({
           file,
           width,
           height,
-          setDecoderConfig,
         });
         media.poster = poster;
         media.pkts = pkts;
         media.isConverting = false;
         setMedias(medias.map((m) => ({ ...m })));
+        setDecoderConfig(decoderConfig);
       } else {
         throw new Error(`Unsupported file type ${file.type}`);
       }

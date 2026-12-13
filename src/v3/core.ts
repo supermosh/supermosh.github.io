@@ -1,5 +1,6 @@
 import {
   ALL_FORMATS,
+  BlobSource,
   BufferSource,
   BufferTarget,
   CanvasSource,
@@ -9,21 +10,92 @@ import {
   Mp4OutputFormat,
   Output,
   Quality,
+  VideoSampleSink,
 } from "mediabunny";
 import { x } from "../scratch/lib";
+
+export type Media = {
+  name: string;
+  file: File;
+  url: string;
+  poster: string;
+  pkts: EncodedPacket[];
+  isConverting: boolean;
+  conversionProgress: number;
+  conversionError: string;
+  width: number;
+  height: number;
+};
+
+export type Clip = {
+  id: number;
+  name: string;
+  effect: "copy" | "glide" | "stretch";
+  from: number;
+  to: number;
+  rate: number;
+  duration: number;
+  warning: string;
+  previewFrame: number;
+  repeat: number;
+  keepKeys: boolean;
+};
+
+export const moshers = {
+  copy: (from: number, to: number) =>
+    Array(to - from)
+      .fill(null)
+      .map((_, i) => from + i),
+  glide: (at: number, duration: number) =>
+    Array(duration)
+      .fill(null)
+      .map(() => at),
+  stretch: (from: number, to: number, rate: number) => {
+    const length = Math.floor((to - from) / rate);
+    return Array(length)
+      .fill(null)
+      .map((_, i) => Math.floor(from + i * rate));
+  },
+};
+
+export const getPoster = async (file: File) => {
+  const input = new Input({
+    formats: ALL_FORMATS,
+    source: new BlobSource(file),
+  });
+  const track = await input.getPrimaryVideoTrack();
+  if (!track) throw new Error("No video track");
+  const decodable = await track.canDecode();
+  if (!decodable) throw new Error("Can't decode");
+  const sink = new VideoSampleSink(track);
+
+  let sample = await sink.getSample(0);
+  // some videos don't start with a 0 timestamp
+  if (!sample) {
+    const samples = sink.samples();
+    for await (const s of samples) {
+      sample = s;
+      continue;
+    }
+  }
+  sample = x(sample);
+
+  const canvas = new OffscreenCanvas(sample.codedWidth, sample.codedHeight);
+  const ctx = x(canvas.getContext("2d"));
+  sample.draw(ctx, 0, 0);
+  sample.close();
+  const blob = await canvas.convertToBlob();
+  return URL.createObjectURL(blob);
+};
 
 export const convertImage = async ({
   file,
   width,
   height,
-  setDecoderConfig,
 }: {
   file: File;
   width: number;
   height: number;
-  setDecoderConfig: React.Dispatch<
-    React.SetStateAction<VideoDecoderConfig | null>
-  >;
 }) => {
   const poster = URL.createObjectURL(file);
   const img = document.createElement("img");
@@ -52,10 +124,10 @@ export const convertImage = async ({
     source: new BufferSource(x(output.target.buffer)),
   });
   const track = x(await input.getPrimaryVideoTrack());
-  setDecoderConfig(x(await track.getDecoderConfig()));
+  const decoderConfig = x(await track.getDecoderConfig());
   const sink = new EncodedPacketSink(track);
   const pkts = [] as EncodedPacket[];
   for await (const pkt of sink.packets()) pkts.push(pkt);
 
-  return { poster, pkts };
+  return { poster, pkts, decoderConfig };
 };
