@@ -142,17 +142,14 @@ export const V3 = () => {
 
         if (pendingConversionCancels.current.has(media.name)) {
           await conversion.cancel();
+          cancel();
         }
       };
       try {
         await conversion.execute();
       } catch (e) {
-        if (e instanceof ConversionCanceledError) {
-          cancel();
-          return;
-        } else {
-          throw e;
-        }
+        if (e instanceof ConversionCanceledError) return;
+        throw e;
       }
 
       const moshInput = new Input({
