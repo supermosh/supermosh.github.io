@@ -226,12 +226,12 @@ export const V3 = () => {
         medias.set(media);
         await convert(media);
       } else if (file.type.startsWith("image/")) {
-        const { poster, pkts, decoderConfig } = await convertImage({
-          file,
+        const { pkts, decoderConfig } = await convertImage({
+          media,
           width,
           height,
         });
-        media.poster = poster;
+        media.poster = media.url;
         media.pkts = pkts;
         media.isConverting = false;
         medias.set(media);

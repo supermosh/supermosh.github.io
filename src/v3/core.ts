@@ -120,17 +120,16 @@ export const getPoster = async (file: File) => {
 };
 
 export const convertImage = async ({
-  file,
+  media,
   width,
   height,
 }: {
-  file: File;
+  media: Media;
   width: number;
   height: number;
 }) => {
-  const poster = URL.createObjectURL(file);
   const img = document.createElement("img");
-  img.src = poster;
+  img.src = media.url;
   await img.decode();
   const canvas = new OffscreenCanvas(width, height);
   const ctx = x(canvas.getContext("2d"));
@@ -160,5 +159,5 @@ export const convertImage = async ({
   const pkts = [] as EncodedPacket[];
   for await (const pkt of sink.packets()) pkts.push(pkt);
 
-  return { poster, pkts, decoderConfig };
+  return { pkts, decoderConfig };
 };
