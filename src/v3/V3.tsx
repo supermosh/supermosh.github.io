@@ -188,35 +188,40 @@ export const V3 = () => {
   ) => {
     const files = evt.target.files ?? [];
     evt.target.value = "";
+
+    const map = new Map<File, Media>();
+
     for (const file of files) {
-      await uploadFile(file);
+      let name = file.name;
+      let newNameSuffix = 1;
+      while (medias.ref.current.some((upload) => upload.name === name)) {
+        name = `${file.name}_${newNameSuffix}`;
+        newNameSuffix++;
+      }
+
+      const media: Media = {
+        name,
+        file,
+        url: URL.createObjectURL(file),
+        // 1x1 pink png
+        poster:
+          "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIW2P4z/D/PwAG/gL+kr3ExQAAABBkZUJHRDI1N0RGRDMwMTRDOTQyNjg5W1gAAAAASUVORK5CYII=",
+        pkts: [],
+        isConverting: true,
+        conversionProgress: 0,
+        conversionError: "",
+        width,
+        height,
+      };
+      medias.add(media);
+      map.set(file, media);
+    }
+    for (const file of files) {
+      await uploadFile(file, x(map.get(file)));
     }
   };
 
-  const uploadFile = async (file: File) => {
-    let name = file.name;
-    let newNameSuffix = 1;
-    while (medias.ref.current.some((upload) => upload.name === name)) {
-      name = `${file.name}_${newNameSuffix}`;
-      newNameSuffix++;
-    }
-
-    const media: Media = {
-      name,
-      file,
-      url: URL.createObjectURL(file),
-      // 1x1 pink png
-      poster:
-        "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIW2P4z/D/PwAG/gL+kr3ExQAAABBkZUJHRDI1N0RGRDMwMTRDOTQyNjg5W1gAAAAASUVORK5CYII=",
-      pkts: [],
-      isConverting: true,
-      conversionProgress: 0,
-      conversionError: "",
-      width,
-      height,
-    };
-    medias.add(media);
-
+  const uploadFile = async (file: File, media: Media) => {
     try {
       if (file.type.startsWith("video/")) {
         media.poster = await getPoster(file);
@@ -531,15 +536,17 @@ export const V3 = () => {
                         {(media.conversionProgress * 100).toFixed(0)}%)
                       </span>
                     </div>
-                    <div>
-                      <button
-                        onClick={() => {
-                          pendingConversionCancels.current.add(media.name);
-                        }}
-                      >
-                        Cancel extraction
-                      </button>
-                    </div>
+                    {media.conversionProgress > 0 && (
+                      <div>
+                        <button
+                          onClick={() => {
+                            pendingConversionCancels.current.add(media.name);
+                          }}
+                        >
+                          Cancel extraction
+                        </button>
+                      </div>
+                    )}
                   </>
                 ) : media.conversionError ? (
                   <div className="text-error">{media.conversionError}</div>
