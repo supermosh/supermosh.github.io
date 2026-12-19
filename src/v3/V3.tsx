@@ -94,7 +94,7 @@ export const V3 = () => {
       .filter(({ pkt }) => pkt.type === "key")
       .map(({ i }) => i);
 
-  const convert = async (media: Media) => {
+  const convertVideo = async (media: Media) => {
     media.isConverting = true;
     media.conversionProgress = 0;
     media.conversionError = "";
@@ -231,7 +231,7 @@ export const V3 = () => {
       if (file.type.startsWith("video/")) {
         media.poster = await getPoster(file);
         medias.set(media);
-        await convert(media);
+        await convertVideo(media);
       } else if (file.type.startsWith("image/")) {
         const { pkts, decoderConfig } = await convertImage({
           media,
@@ -262,7 +262,7 @@ export const V3 = () => {
         const { pkts } = await convertImage({ media, width, height });
         medias.set({ ...media, pkts, width, height });
       } else {
-        await convert(media);
+        await convertVideo(media);
       }
     }
   };
@@ -564,7 +564,7 @@ export const V3 = () => {
                     <div>
                       <button
                         onClick={async () => {
-                          await convert(media);
+                          await convertVideo(media);
                         }}
                       >
                         Extract packets
