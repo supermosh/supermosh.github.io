@@ -71,7 +71,7 @@ export const V3 = () => {
       setIsDragging(false);
       const input = fileInputRef.current;
       const files = evt.dataTransfer?.files ?? [];
-      if (!input || files.length) return;
+      if (!input || !files.length) return;
       input.files = evt.dataTransfer!.files;
       input.dispatchEvent(new Event("change", { bubbles: true }));
     };
