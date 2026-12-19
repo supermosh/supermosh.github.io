@@ -131,9 +131,23 @@ export const convertImage = async ({
   const img = document.createElement("img");
   img.src = media.url;
   await img.decode();
+
+  let sx = 0;
+  let sy = 0;
+  let sw = img.width;
+  let sh = img.height;
+  if (sw / sh > width / height) {
+    sw = (sh * width) / height;
+    sx = (img.width - sw) / 2;
+  }
+  if (sw / sh < width / height) {
+    sh = (sw * height) / width;
+    sy = (img.height - sh) / 2;
+  }
+
   const canvas = new OffscreenCanvas(width, height);
   const ctx = x(canvas.getContext("2d"));
-  ctx.drawImage(img, 0, 0, img.width, img.height, 0, 0, width, height);
+  ctx.drawImage(img, sx, sy, sw, sh, 0, 0, width, height);
 
   const source = new CanvasSource(canvas, {
     codec: "avc",
