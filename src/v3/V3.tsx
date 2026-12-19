@@ -250,13 +250,16 @@ export const V3 = () => {
     }
   };
 
-  const resize = () => {
-    Promise.all(
-      medias.ref.current.map((media) => {
-        if (media.width === width && media.height === height) return;
-        return convert(media);
-      }),
-    );
+  const resize = async () => {
+    for (const media of medias.ref.current) {
+      if (media.width === width && media.height === height) continue;
+      if (media.pkts.length === 1) {
+        const { pkts } = await convertImage({ media, width, height });
+        medias.set({ ...media, pkts, width, height });
+      } else {
+        await convert(media);
+      }
+    }
   };
 
   const render = async () => {
@@ -522,7 +525,7 @@ export const V3 = () => {
                 src={media.poster}
                 className="poster"
                 style={{
-                  aspectRatio: media.width / media.height,
+                  aspectRatio: width / height,
                 }}
               />
               <div>
@@ -633,7 +636,13 @@ export const V3 = () => {
                   >
                     <div className="clip-video">
                       {isImage ? (
-                        <img src={media.poster} />
+                        <img
+                          src={media.poster}
+                          style={{
+                            aspectRatio: width / height,
+                            objectFit: "cover",
+                          }}
+                        />
                       ) : (
                         <TimedVideo
                           src={media.url}
