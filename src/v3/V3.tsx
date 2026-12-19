@@ -136,21 +136,25 @@ export const V3 = () => {
       });
       if (!conversion.isValid)
         throw new Error("Failed to convert to baseline h264 (avc1.42c02a).");
+
+      let abort: (e: Error) => void;
+      const canceled = new Promise((_, reject) => {
+        abort = reject;
+      });
+
       conversion.onProgress = async (progress: number) => {
         media.conversionProgress = progress;
         medias.set(media);
 
         if (pendingConversionCancels.current.has(media.name)) {
-          await conversion.cancel();
           cancel();
+          await conversion.cancel();
+          abort(new ConversionCanceledError());
         }
       };
-      try {
-        await conversion.execute();
-      } catch (e) {
-        if (e instanceof ConversionCanceledError) return;
-        throw e;
-      }
+
+      // mediabunny has a bug where conversion.execute never settles when canceled
+      await Promise.race([conversion.execute(), canceled]);
 
       const moshInput = new Input({
         formats: ALL_FORMATS,
@@ -175,6 +179,7 @@ export const V3 = () => {
       media.height = height;
       medias.set(media);
     } catch (e) {
+      if (e instanceof ConversionCanceledError) return;
       console.error(e);
       media.isConverting = false;
       media.conversionError = `${e} | Conversion failed, try using another video or another browser`;
@@ -320,8 +325,6 @@ export const V3 = () => {
         });
       setNbSamples(repkts.length);
 
-      console.log("displaying...");
-      console.log(decoderConfig.codec); // wrong codec?...
       const source = new EncodedVideoPacketSource("avc");
       const output = new Output({
         target: new BufferTarget(),
