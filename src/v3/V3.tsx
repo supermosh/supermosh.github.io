@@ -192,7 +192,6 @@ export const V3 = () => {
     evt: React.ChangeEvent<HTMLInputElement, HTMLInputElement>,
   ) => {
     const files = evt.target.files ?? [];
-    evt.target.value = "";
 
     const map = new Map<File, Media>();
 
@@ -224,6 +223,8 @@ export const V3 = () => {
     for (const file of files) {
       await uploadFile(file, x(map.get(file)));
     }
+
+    evt.target.value = "";
   };
 
   const uploadFile = async (file: File, media: Media) => {
