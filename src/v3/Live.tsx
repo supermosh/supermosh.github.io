@@ -14,11 +14,9 @@ import { useMut } from "./core";
 
 /**
  * TO DO
- * Switch cam
  * Record glitchy audio
  * Chose codec and quality for record
  * Errors handling and display
- * Half opaque video while breaking
  *
  * DONE
  * Glitch effects
@@ -30,6 +28,8 @@ import { useMut } from "./core";
  * Keyboard shortcuts
  * Fix mobile button bug
  * Record audio
+ * Half opaque video while breaking
+ * Skip rec while breaking
  */
 
 const codec = "avc1.42E01F"; // constrained baseline h264
@@ -108,35 +108,36 @@ const LiveButton = ({
 type Phase = "ready" | "busy" | "active";
 
 export const Live = () => {
-  const canvas = useRef<HTMLCanvasElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const videoRef = useRef<HTMLVideoElement>(null);
 
   const camPhase = useMut<Phase>("ready");
 
-  let isStretching = useRef(false);
-  let isBreaking = useRef(false);
-  let isGliding = useRef(false);
-  let isKeyframing = useRef(false);
+  let isStretching = useMut(false);
+  let isBreaking = useMut(false);
+  let isGliding = useMut(false);
+  let isKeyframing = useMut(false);
   const [stretchFactor, setStretchFactor] = useState("4");
   const stretchFactorRef = useRef(+stretchFactor);
 
   const start = async () => {
     camPhase.set("busy");
 
-    if (!canvas.current) throw new Error("no canvas");
-    const ctx = x(canvas.current.getContext("2d"));
-    const video = document.createElement("video");
+    if (!canvasRef.current) throw new Error("no canvas");
+    if (!videoRef.current) throw new Error("no video");
+    const ctx = x(canvasRef.current.getContext("2d"));
+    const video = videoRef.current;
 
     const stream = await navigator.mediaDevices.getUserMedia({
       video: true,
       audio: true,
     });
-    video.muted = true;
     video.srcObject = stream;
     await video.play();
     const width = video.videoWidth;
     const height = video.videoHeight;
-    canvas.current.width = width;
-    canvas.current.height = height;
+    canvasRef.current.width = width;
+    canvasRef.current.height = height;
 
     let decoderConfigured = false;
     let needsKeyFrame = true;
@@ -167,13 +168,13 @@ export const Live = () => {
         needsKeyFrame = false;
 
         // glitch
-        if (isBreaking.current) return;
-        if (isGliding.current && lastChunk) {
+        if (isBreaking.ref.current) return;
+        if (isGliding.ref.current && lastChunk) {
           decoder.decode(lastChunk);
           return;
         }
         lastChunk = chunk;
-        if (isStretching.current) {
+        if (isStretching.ref.current) {
           for (let i = 0; i < stretchFactorRef.current; i++)
             decoder.decode(chunk);
           return;
@@ -196,8 +197,10 @@ export const Live = () => {
       const frame = new VideoFrame(camCopyCanvas, {
         timestamp: performance.now() / 1000,
       });
-      encoder.encode(frame, { keyFrame: firstFrame || isKeyframing.current });
-      if (isKeyframing.current) isKeyframing.current = false;
+      encoder.encode(frame, {
+        keyFrame: firstFrame || isKeyframing.ref.current,
+      });
+      if (isKeyframing.ref.current) isKeyframing.ref.current = false;
       frame.close();
       firstFrame = false;
       requestAnimationFrame(loop);
@@ -210,7 +213,7 @@ export const Live = () => {
   const [recSrc, setRecSrc] = useState("");
 
   const startRecording = async () => {
-    if (!canvas.current) throw new Error("no canvas");
+    if (!canvasRef.current) throw new Error("no canvas");
     if (recPhase.ref.current !== "ready") return;
     recPhase.set("busy");
     setRecSrc("");
@@ -219,7 +222,7 @@ export const Live = () => {
       target: new BufferTarget(),
     });
 
-    const source = new CanvasSource(canvas.current, {
+    const source = new CanvasSource(canvasRef.current, {
       codec: "avc",
       quality: new Quality("very-high"),
     });
@@ -236,13 +239,21 @@ export const Live = () => {
     output.addAudioTrack(audioSource);
 
     await output.start();
-    let t0 = -1;
+    let recTime = 0;
+    let currentTime = performance.now() / 1000;
+    let lastTime = currentTime;
     const loop = async () => {
       if (recPhase.ref.current === "active") {
-        const t = performance.now() / 1000;
-        if (t0 === -1) t0 = t;
-        const ts = t - t0;
-        await source.add(ts);
+        let currentTime = performance.now() / 1000;
+        const deltaTime = currentTime - lastTime;
+        if (!isBreaking.ref.current) {
+          if (audioSource.paused) audioSource.resume();
+          recTime += deltaTime;
+          await source.add(recTime);
+        } else {
+          if (!audioSource.paused) audioSource.pause();
+        }
+        lastTime = currentTime;
         requestAnimationFrame(loop);
       } else {
         audioTrack.stop();
@@ -262,7 +273,13 @@ export const Live = () => {
 
   return (
     <div className="live">
-      <canvas ref={canvas} />
+      <canvas ref={canvasRef} />
+      <video
+        ref={videoRef}
+        muted
+        className="cam"
+        style={{ opacity: isBreaking.value ? 0.5 : 0 }}
+      />
       <div className="controls">
         {camPhase.value === "ready" && (
           <div>
@@ -281,31 +298,31 @@ export const Live = () => {
                 label="Stretch"
                 shortcut="s"
                 toggle
-                onTrigger={() => (isStretching.current = true)}
-                onRelease={() => (isStretching.current = false)}
+                onTrigger={() => isStretching.set(true)}
+                onRelease={() => isStretching.set(false)}
               />
               <LiveButton
                 icon="arrow_shape_up_stack_2"
                 label="Glide"
                 shortcut="g"
                 toggle
-                onTrigger={() => (isGliding.current = true)}
-                onRelease={() => (isGliding.current = false)}
+                onTrigger={() => isGliding.set(true)}
+                onRelease={() => isGliding.set(false)}
               />
               <LiveButton
                 icon="modeling"
                 label="Break"
                 shortcut="b"
                 toggle
-                onTrigger={() => (isBreaking.current = true)}
-                onRelease={() => (isBreaking.current = false)}
+                onTrigger={() => isBreaking.set(true)}
+                onRelease={() => isBreaking.set(false)}
               />
               <LiveButton
                 icon="mop"
                 label="Clean"
                 shortcut="c"
-                onTrigger={() => (isKeyframing.current = true)}
-                onRelease={() => (isKeyframing.current = false)}
+                onTrigger={() => isKeyframing.set(true)}
+                onRelease={() => isKeyframing.set(false)}
               />
               <input
                 type="range"
