@@ -80,7 +80,10 @@ const LiveButton = ({
       onClick={toggle && active ? release : trigger}
     >
       <Icon name={icon} />
-      <span className="no-mobile">{label}</span>
+      <span className="no-mobile">
+        {label}
+        {shortcut ? ` [${shortcut}]` : ""}
+      </span>
     </button>
   );
 };
@@ -305,7 +308,6 @@ export const Live = () => {
               <LiveButton
                 icon="stop_circle"
                 label="Record"
-                shortcut="r"
                 onTrigger={startRecording}
                 onRelease={stopRecording}
                 toggle
