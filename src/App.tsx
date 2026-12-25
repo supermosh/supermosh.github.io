@@ -4,6 +4,7 @@ import { Icon } from "./components/Icon";
 import { Home } from "./Home";
 import { V2 } from "./v2/V2";
 import { V3 } from "./v3/V3";
+import { Live } from "./v3/Live";
 
 export const App = () => {
   return (
@@ -14,6 +15,10 @@ export const App = () => {
         </Link>
         <Link to="/v3" className="link-button">
           <Icon name="movie" /> <span className="no-mobile">Studio v3</span>
+        </Link>
+        <Link to="/live" className="link-button">
+          <Icon name="video_camera_front" />{" "}
+          <span className="no-mobile">Live</span>
         </Link>
         <Link to="/v2" className="link-button">
           <Icon name="history" /> <span className="no-mobile">Studio v2</span>
@@ -33,9 +38,10 @@ export const App = () => {
         </a>
       </nav>
       <Routes>
-        <Route path="/" element={<Home />} />
-        <Route path="/v2" element={<V2 />} />
+        <Route index element={<Home />} />
         <Route path="/v3" element={<V3 />} />
+        <Route path="/live" element={<Live />} />
+        <Route path="/v2" element={<V2 />} />
       </Routes>
     </>
   );

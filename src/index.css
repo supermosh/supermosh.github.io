@@ -1,3 +1,6 @@
+* {
+  box-sizing: border-box;
+}
 :root {
   color-scheme: dark;
   font-family: monospace;
