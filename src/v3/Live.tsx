@@ -9,6 +9,7 @@ import {
 } from "mediabunny";
 import "./Live.css";
 import { Icon } from "../components/Icon";
+import { useMut } from "./core";
 
 /**
  * TO DO
@@ -29,16 +30,6 @@ import { Icon } from "../components/Icon";
  */
 
 const codec = "avc1.42E01F"; // constrained baseline h264
-
-const useMut = <T,>(init: T) => {
-  const [value, setValue] = useState(init);
-  const ref = useRef(value);
-  const set = (newValue: T) => {
-    setValue(newValue);
-    ref.current = newValue;
-  };
-  return { value, set, ref };
-};
 
 const LiveButton = ({
   icon,
