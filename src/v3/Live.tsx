@@ -30,6 +30,7 @@ import { useMut } from "./core";
  * Record audio
  * Half opaque video while breaking
  * Skip rec while breaking
+ * Wtf firefox
  */
 
 const codec = "avc1.42E01F"; // constrained baseline h264
@@ -195,7 +196,7 @@ export const Live = () => {
     const loop = () => {
       camCopyCtx.drawImage(video, 0, 0, width, height);
       const frame = new VideoFrame(camCopyCanvas, {
-        timestamp: performance.now() / 1000,
+        timestamp: performance.now() * 1000,
       });
       encoder.encode(frame, {
         keyFrame: firstFrame || isKeyframing.ref.current,
