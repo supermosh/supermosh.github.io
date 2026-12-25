@@ -3,6 +3,7 @@ import { x } from "../scratch/lib";
 import {
   BufferTarget,
   CanvasSource,
+  MediaStreamAudioTrackSource,
   Mp4OutputFormat,
   Output,
   Quality,
@@ -14,9 +15,10 @@ import { useMut } from "./core";
 /**
  * TO DO
  * Switch cam
- * Record audio
+ * Record glitchy audio
  * Chose codec and quality for record
  * Errors handling and display
+ * Half opaque video while breaking
  *
  * DONE
  * Glitch effects
@@ -27,6 +29,7 @@ import { useMut } from "./core";
  * Stretch UI
  * Keyboard shortcuts
  * Fix mobile button bug
+ * Record audio
  */
 
 const codec = "avc1.42E01F"; // constrained baseline h264
@@ -123,7 +126,11 @@ export const Live = () => {
     const ctx = x(canvas.current.getContext("2d"));
     const video = document.createElement("video");
 
-    const stream = await navigator.mediaDevices.getUserMedia({ video: true });
+    const stream = await navigator.mediaDevices.getUserMedia({
+      video: true,
+      audio: true,
+    });
+    video.muted = true;
     video.srcObject = stream;
     await video.play();
     const width = video.videoWidth;
@@ -207,15 +214,27 @@ export const Live = () => {
     if (recPhase.ref.current !== "ready") return;
     recPhase.set("busy");
     setRecSrc("");
-    const source = new CanvasSource(canvas.current, {
-      codec: "avc",
-      quality: new Quality("very-high"),
-    });
     const output = new Output({
       format: new Mp4OutputFormat(),
       target: new BufferTarget(),
     });
+
+    const source = new CanvasSource(canvas.current, {
+      codec: "avc",
+      quality: new Quality("very-high"),
+    });
     output.addVideoTrack(source);
+
+    const audioStream = await navigator.mediaDevices.getUserMedia({
+      audio: true,
+    });
+    const audioTrack = x(audioStream.getAudioTracks()[0]);
+    const audioSource = new MediaStreamAudioTrackSource(audioTrack, {
+      codec: "aac",
+      quality: new Quality("very-high"),
+    });
+    output.addAudioTrack(audioSource);
+
     await output.start();
     let t0 = -1;
     const loop = async () => {
@@ -226,6 +245,7 @@ export const Live = () => {
         await source.add(ts);
         requestAnimationFrame(loop);
       } else {
+        audioTrack.stop();
         await output.finalize();
         setRecSrc(URL.createObjectURL(new Blob([x(output.target.buffer)])));
         recPhase.set("ready");
@@ -322,7 +342,7 @@ export const Live = () => {
                 <div>
                   <a
                     href={recSrc}
-                    download="nvcfjezkvnjk.mp4"
+                    download={`SupermoshLive_${new Date().toLocaleDateString("sv")}_${new Date().toLocaleTimeString("sv").replaceAll(":", "-")}.mp4`}
                     style={{ color: "white", textShadow: "0 0 5px black" }}
                   >
                     Download
