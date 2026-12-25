@@ -234,7 +234,7 @@ export const Live = () => {
     });
     const audioTrack = x(audioStream.getAudioTracks()[0]);
     const audioSource = new MediaStreamAudioTrackSource(audioTrack, {
-      codec: "aac",
+      codec: "opus",
       quality: new Quality("very-high"),
     });
     output.addAudioTrack(audioSource);
