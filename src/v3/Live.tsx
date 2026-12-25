@@ -12,27 +12,6 @@ import "./Live.css";
 import { Icon } from "../components/Icon";
 import { useMut } from "./core";
 
-/**
- * TO DO
- * Record glitchy audio
- * Chose codec and quality for record
- * Errors handling and display
- *
- * DONE
- * Glitch effects
- * Record video
- * Desktop UI
- * Mobile UI
- * Fix mobile orientation bug
- * Stretch UI
- * Keyboard shortcuts
- * Fix mobile button bug
- * Record audio
- * Half opaque video while breaking
- * Skip rec while breaking
- * Wtf firefox
- */
-
 const codec = "avc1.42E01F"; // constrained baseline h264
 
 const LiveButton = ({
@@ -118,8 +97,7 @@ export const Live = () => {
   let isBreaking = useMut(false);
   let isGliding = useMut(false);
   let isKeyframing = useMut(false);
-  const [stretchFactor, setStretchFactor] = useState("4");
-  const stretchFactorRef = useRef(+stretchFactor);
+  const stretchFactor = 4;
 
   const start = async () => {
     camPhase.set("busy");
@@ -176,8 +154,7 @@ export const Live = () => {
         }
         lastChunk = chunk;
         if (isStretching.ref.current) {
-          for (let i = 0; i < stretchFactorRef.current; i++)
-            decoder.decode(chunk);
+          for (let i = 0; i < stretchFactor; i++) decoder.decode(chunk);
           return;
         }
         decoder.decode(chunk);
@@ -324,17 +301,6 @@ export const Live = () => {
                 shortcut="c"
                 onTrigger={() => isKeyframing.set(true)}
                 onRelease={() => isKeyframing.set(false)}
-              />
-              <input
-                type="range"
-                min="1"
-                max="10"
-                value={stretchFactor}
-                onChange={(evt) => {
-                  setStretchFactor(evt.target.value);
-                  if (isNaN(evt.target.valueAsNumber)) return;
-                  stretchFactorRef.current = evt.target.valueAsNumber;
-                }}
               />
               <LiveButton
                 icon="stop_circle"
